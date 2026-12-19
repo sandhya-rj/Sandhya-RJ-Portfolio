@@ -1,0 +1,951 @@
+.macos {
+  position: relative;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  color: #0b1b32;
+  background:
+    radial-gradient(ellipse 75% 65% at 22% 20%, rgba(255, 255, 255, 0.72) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 60% at 82% 85%, rgba(102, 166, 236, 0.62) 0%, transparent 62%),
+    linear-gradient(145deg, #e1efff 0%, #bedbf9 52%, #8fbcef 100%);
+  border-radius: 6px;
+}
+
+.macos[data-wallpaper="1"] {
+  background:
+    radial-gradient(ellipse 70% 60% at 75% 22%, rgba(255, 255, 255, 0.52) 0%, transparent 58%),
+    linear-gradient(160deg, #b8d6f6 0%, #7eaee2 54%, #477ec0 100%);
+}
+
+.macos[data-wallpaper="2"] {
+  background:
+    radial-gradient(ellipse 70% 60% at 30% 25%, rgba(92, 164, 240, 0.36) 0%, transparent 60%),
+    linear-gradient(155deg, #0b1729 0%, #142a4b 54%, #1e3f6e 100%);
+  color: #eef5ff;
+}
+
+/* ---------- Full-bleed responsive mobile/tablet mode (< 900px) ---------- */
+.macos.is-mobile {
+  width: 100vw;
+  height: 100vh;
+  height: 100svh;
+  border-radius: 0;
+}
+
+.macos.is-mobile .macos__desktop-icons {
+  display: none;
+}
+
+.macos.is-mobile .macos__win {
+  left: 8px !important;
+  top: 38px !important;
+  width: calc(100vw - 16px) !important;
+  height: calc(100svh - 118px) !important;
+  min-height: 0;
+}
+
+.macos.is-mobile .macos__dock {
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.macos.is-mobile .macos__dock-btn {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.macos.is-mobile .finder {
+  flex-direction: column;
+}
+
+.macos.is-mobile .macos__bar-left > .macos__bar-btn {
+  display: none;
+}
+
+.macos.is-mobile [data-desk-return] {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(120, 155, 196, 0.28);
+  font-weight: 600;
+}
+
+.macos.is-mobile .finder__side {
+  width: 100%;
+  flex-direction: row;
+  overflow-x: auto;
+  border-right: 0;
+  border-bottom: 1px solid rgba(120, 155, 196, 0.25);
+  padding: 6px 8px;
+  gap: 6px;
+  align-items: center;
+}
+
+.macos.is-mobile .finder__side-label {
+  display: none;
+}
+
+.macos.is-mobile .finder__side-btn {
+  white-space: nowrap;
+  flex: none;
+}
+
+/* ---------- Top macOS Menu Bar ---------- */
+.macos__bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 29px;
+  padding: 0 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(244, 249, 255, 0.64);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.65);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #0b1b32;
+  z-index: 60;
+}
+
+.macos[data-wallpaper="2"] .macos__bar {
+  background: rgba(12, 22, 38, 0.68);
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+  color: #eef5ff;
+}
+
+.macos__bar-left,
+.macos__bar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.macos__bar-btn {
+  background: none;
+  border: 0;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.macos__bar-btn:hover { background: rgba(47, 120, 222, 0.15); }
+.macos__bar-btn svg { width: 14px; height: 14px; }
+
+.macos__brand {
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.macos__brand svg { width: 12px; height: 14px; }
+
+/* Control Center Quick-Drop */
+.macos__cc {
+  position: absolute;
+  top: 36px;
+  right: 12px;
+  width: 236px;
+  padding: 10px;
+  border-radius: 13px;
+  background: rgba(246, 251, 255, 0.92);
+  backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 18px 44px -14px rgba(10, 38, 86, 0.34);
+  z-index: 80;
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  color: #0b2447;
+}
+
+.macos__cc.is-open { display: flex; }
+
+.macos__cc-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #506d92;
+  padding: 2px 6px 4px;
+}
+
+.macos__cc-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.78);
+  color: #0b2447;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.macos__cc-item:hover { background: #fff; }
+
+/* Desktop Icons (right-aligned, tidy, monochrome/duotone SVG) */
+.macos__desktop-icons {
+  position: absolute;
+  top: 44px;
+  right: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 5;
+}
+
+.macos__icon-btn {
+  width: 82px;
+  padding: 6px 4px;
+  border-radius: 9px;
+  background: none;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  color: #0b1b32;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background-color 140ms ease;
+}
+
+.macos[data-wallpaper="2"] .macos__icon-btn { color: #e8f2ff; }
+.macos__icon-btn:hover { background: rgba(255, 255, 255, 0.34); }
+
+.macos__icon-glyph {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #163a6b;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(214, 232, 252, 0.86));
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 18px -6px rgba(18, 56, 112, 0.28);
+}
+
+.macos__icon-glyph svg { width: 22px; height: 22px; }
+.macos__icon-glyph--accent { background: linear-gradient(145deg, #5daeff, #2468cc); color: #fff; }
+.macos__icon-glyph--dark { background: linear-gradient(145deg, #20252f, #111318); color: #eaf2ff; border-color: rgba(255, 255, 255, 0.16); }
+
+/* Right-click Desktop Context Menu */
+.macos__ctx {
+  position: absolute;
+  width: 186px;
+  padding: 5px;
+  border-radius: 10px;
+  background: rgba(246, 251, 255, 0.94);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 18px 40px -12px rgba(10, 38, 86, 0.32);
+  z-index: 90;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.macos__ctx.is-open { display: flex; }
+
+.macos__ctx button {
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: #0b2447;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.macos__ctx button:hover {
+  background: #2f78de;
+  color: #fff;
+}
+
+/* ---------- Windows ---------- */
+.macos__win {
+  position: absolute;
+  border-radius: 13px;
+  overflow: hidden;
+  background: rgba(248, 252, 255, 0.94);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 26px 64px -18px rgba(10, 38, 86, 0.38);
+  display: flex;
+  flex-direction: column;
+  color: #0b1b32;
+  animation: winPop 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.macos__win.is-dark {
+  background: rgba(17, 19, 24, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #edf2f8;
+  box-shadow: 0 28px 68px -16px rgba(0, 0, 0, 0.65);
+}
+
+.macos__win.is-minimized {
+  display: none;
+}
+
+.macos__win.is-max {
+  left: 6px !important;
+  top: 35px !important;
+  width: calc(100% - 12px) !important;
+  height: calc(100% - 106px) !important;
+}
+
+@keyframes winPop {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.macos__win-titlebar {
+  height: 34px;
+  flex: none;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(226, 238, 252, 0.72);
+  border-bottom: 1px solid rgba(15, 38, 72, 0.08);
+  cursor: grab;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.macos__win.is-dark .macos__win-titlebar {
+  background: rgba(24, 27, 34, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d6deeb;
+}
+
+.macos__win-titlebar:active { cursor: grabbing; }
+
+.macos__lights { display: flex; gap: 7px; }
+.macos__light { width: 11px; height: 11px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; }
+.macos__light--red { background: #ff5f57; }
+.macos__light--yellow { background: #febc2e; }
+.macos__light--green { background: #28c840; }
+
+.macos__win-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Finder (Projects) ---------- */
+.finder { display: flex; height: 100%; min-height: 0; }
+.finder__side {
+  width: 176px;
+  flex: none;
+  padding: 10px 8px;
+  background: rgba(224, 237, 252, 0.56);
+  border-right: 1px solid rgba(15, 38, 72, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.finder__side-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5b789d;
+  padding: 6px 8px 3px;
+}
+
+.finder__nav-btn {
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: #163256;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.finder__nav-btn.is-active {
+  background: rgba(47, 120, 222, 0.16);
+  color: #0e4696;
+  font-weight: 600;
+}
+
+.finder__main {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+
+.proj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.proj-card {
+  padding: 14px 16px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(145, 186, 228, 0.35);
+}
+
+.proj-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.proj-card h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #0b2447;
+}
+
+.proj-card__sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2f78de;
+  margin-top: 2px;
+}
+
+.proj-card p {
+  margin: 8px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.52;
+  color: #2e486a;
+  overflow-wrap: break-word;
+}
+
+.proj-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.proj-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(47, 120, 222, 0.10);
+  color: #164f9d;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* ---------- Code (VS Code IDE) ---------- */
+.vscode { display: flex; height: 100%; min-height: 0; background: #131822; color: #dbe6f5; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.vscode__tree { width: 170px; flex: none; padding: 10px 8px; background: #0e121a; border-right: 1px solid rgba(255, 255, 255, 0.07); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.vscode__file { text-align: left; padding: 5px 8px; border-radius: 5px; border: 0; background: transparent; color: #9db0ca; font: inherit; font-size: 11.5px; cursor: pointer; }
+.vscode__file.is-active { background: rgba(93, 174, 255, 0.16); color: #eef5ff; }
+.vscode__editor { flex: 1; min-width: 0; padding: 16px 18px; overflow-y: auto; font-size: 12px; line-height: 1.62; white-space: pre-wrap; overflow-wrap: break-word; }
+
+/* ---------- Terminal (zsh) ---------- */
+.term { height: 100%; display: flex; flex-direction: column; background: #0f131b; color: #dbe8f8; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; padding: 12px 14px; overflow: hidden; }
+.term__out { flex: 1; overflow-y: auto; padding-right: 16px; white-space: pre-wrap; overflow-wrap: break-word; }
+.term__form { display: flex; align-items: center; gap: 8px; margin-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 6px; }
+.term__prompt { color: #6bb2ff; font-weight: 600; flex: none; }
+.term__input { flex: 1; background: transparent; border: 0; outline: 0; color: #fff; font: inherit; }
+
+/* ---------- Safari (Browser) ---------- */
+.safari { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.safari__bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(232, 241, 252, 0.85); border-bottom: 1px solid rgba(15, 38, 72, 0.08); }
+.safari__url { flex: 1; padding: 4px 12px; border-radius: 7px; background: #fff; border: 1px solid rgba(15, 38, 72, 0.12); font-size: 12px; color: #365073; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.safari__tabs { display: flex; gap: 4px; padding: 5px 10px; background: rgba(220, 234, 249, 0.7); border-bottom: 1px solid rgba(15, 38, 72, 0.08); }
+.safari__tab { padding: 4px 10px; border-radius: 6px; border: 0; background: transparent; font-size: 11.5px; font-weight: 500; color: #2e486a; cursor: pointer; }
+.safari__tab.is-active { background: #fff; color: #0b2447; font-weight: 600; }
+.safari__view { flex: 1; overflow-y: auto; padding: 18px 20px; }
+
+/* ---------- Calculator ---------- */
+.calc { height: 100%; display: flex; flex-direction: column; background: #141923; padding: 12px; gap: 10px; }
+.calc__disp { text-align: right; font-size: 30px; font-weight: 300; color: #fff; padding: 10px 8px 4px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.calc__grid { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.calc__btn { border: 0; border-radius: 9px; background: #262e3d; color: #fff; font-size: 15px; font-weight: 500; cursor: pointer; }
+.calc__btn:hover { background: #313b4f; }
+.calc__btn--fn { background: #3a465c; }
+.calc__btn--op { background: #2f78de; }
+.calc__btn--wide { grid-column: span 2; }
+
+/* ---------- Notes ---------- */
+.notes { display: flex; height: 100%; min-height: 0; }
+.notes__side { width: 170px; flex: none; padding: 10px; background: rgba(232, 241, 252, 0.55); border-right: 1px solid rgba(15, 38, 72, 0.08); display: flex; flex-direction: column; gap: 4px; }
+.notes__item { text-align: left; padding: 8px; border-radius: 7px; border: 0; background: transparent; font-size: 12px; font-weight: 600; color: #163256; cursor: pointer; }
+.notes__item.is-active { background: rgba(47, 120, 222, 0.16); color: #0e4696; }
+.notes__editor { flex: 1; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.notes__area { flex: 1; width: 100%; min-height: 160px; border: 1px solid rgba(15, 38, 72, 0.12); border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 13px; line-height: 1.5; resize: none; background: #fff; color: #0b1b32; outline: none; }
+
+/* ---------- Dark-Obsidian Messages (minimal frosted card) ---------- */
+.msg-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #111318;
+  color: #edf2f8;
+}
+
+.msg-app__head {
+  padding: 12px 16px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(17, 19, 24, 0.88);
+}
+
+.msg-app__mono {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #1f2430;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f7fb;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  display: grid;
+  place-items: center;
+}
+
+.msg-app__name { font-size: 12.5px; font-weight: 600; color: #f4f7fb; }
+.msg-app__time { font-size: 10.5px; color: rgba(255, 255, 255, 0.44); }
+
+.msg-app__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.msg-b {
+  max-width: 82%;
+  padding: 8px 12px;
+  border-radius: 16px;
+  font-size: 12.5px;
+  line-height: 1.42;
+  overflow-wrap: break-word;
+}
+
+.msg-b--in {
+  align-self: flex-start;
+  background: #1f232c;
+  color: #edf2f8;
+  border-bottom-left-radius: 5px;
+}
+
+.msg-b--out {
+  align-self: flex-end;
+  background: #2b7be9;
+  color: #fff;
+  border-bottom-right-radius: 5px;
+}
+
+.msg-app__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.msg-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e4ecf8;
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.msg-pill:hover { background: rgba(255, 255, 255, 0.14); }
+
+.msg-app__composer {
+  padding: 10px 14px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.msg-app__input {
+  flex: 1;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f7fb;
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.msg-app__input::placeholder { color: rgba(255, 255, 255, 0.36); }
+
+.msg-app__send {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: #edf2f8;
+  color: #111318;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.msg-app__send svg { width: 14px; height: 14px; }
+
+/* ---------- Launchpad Overlay ---------- */
+.macos__launchpad {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  background: rgba(15, 28, 48, 0.56);
+  backdrop-filter: blur(28px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.macos__launchpad.is-open { display: flex; }
+
+.lp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 28px;
+  padding: 24px;
+}
+
+.lp-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: #f2f7ff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.lp-item .macos__icon-glyph { width: 58px; height: 58px; border-radius: 16px; }
+.lp-item .macos__icon-glyph svg { width: 28px; height: 28px; }
+
+/* ---------- Shared Buttons ---------- */
+.os-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 0;
+  background: #2f78de;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.os-btn:hover { background: #2161bc; }
+.os-btn--ghost { background: rgba(47, 120, 222, 0.12); color: #164f9d; }
+.os-btn--ghost:hover { background: rgba(47, 120, 222, 0.22); }
+
+/* ---------- Centered Frosted-Glass macOS Dock ---------- */
+.macos__dock {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(235, 245, 255, 0.56);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 12px 32px -10px rgba(16, 52, 108, 0.30);
+  z-index: 55;
+}
+
+.macos[data-wallpaper="2"] .macos__dock {
+  background: rgba(16, 26, 44, 0.62);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.macos__dock-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(206, 228, 252, 0.88));
+  color: #163a6b;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 5px 12px -5px rgba(16, 52, 108, 0.24);
+}
+
+.macos__dock-btn svg { width: 20px; height: 20px; }
+.macos__dock-btn--accent { background: linear-gradient(145deg, #5daeff, #2468cc); color: #fff; }
+.macos__dock-btn--dark { background: linear-gradient(145deg, #252b36, #111318); color: #eaf2ff; border-color: rgba(255, 255, 255, 0.18); }
+
+.macos__dock-btn:hover { transform: translateY(-7px) scale(1.12); }
+
+.macos__dock-btn.is-open::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #2f78de;
+}
+
+.macos__sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.18) 0%, transparent 32%, transparent 72%, rgba(255, 255, 255, 0.06) 100%);
+  z-index: 65;
+}
+
+/* ---------- Wallpaper 3: Midnight Satin ---------- */
+.macos[data-wallpaper="3"] {
+  background:
+    radial-gradient(circle at 20% 18%, rgba(86, 152, 240, 0.34), transparent 46%),
+    radial-gradient(circle at 82% 76%, rgba(44, 108, 210, 0.42), transparent 52%),
+    linear-gradient(155deg, #0b182e 0%, #102546 52%, #071224 100%);
+}
+
+/* ---------- Spring Window Launch Physics ---------- */
+.macos__win {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease;
+}
+
+.macos__win.is-opening {
+  opacity: 0;
+  transform: scale(0.92) translateY(10px);
+}
+
+.macos.no-dock-mag .macos__dock-btn:hover {
+  transform: translateY(-2px) scale(1.0);
+}
+
+/* ---------- Music / Ambient Player ---------- */
+.music-app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: linear-gradient(180deg, #161c28 0%, #0e1219 100%);
+  color: #eaf2ff;
+}
+
+.music-art {
+  width: 128px;
+  height: 128px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 28% 24%, #82c4ff, #2762bc 62%, #102548 100%);
+  box-shadow: 0 20px 44px -18px rgba(42, 122, 242, 0.55);
+  color: #fff;
+}
+
+.music-art svg {
+  width: 46px;
+  height: 46px;
+}
+
+.music-meta {
+  text-align: center;
+}
+
+.music-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.music-artist {
+  font-size: 12px;
+  color: rgba(234, 242, 255, 0.6);
+  margin-top: 3px;
+}
+
+.music-bar {
+  width: 100%;
+  max-width: 240px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.music-bar__fill {
+  height: 100%;
+  width: 20%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5daeff, #bfe0ff);
+  transition: width 320ms linear;
+}
+
+.music-ctrls {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.music-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: #eaf2ff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.music-btn svg { width: 16px; height: 16px; }
+.music-btn--main {
+  width: 48px;
+  height: 48px;
+  background: #eaf2ff;
+  color: #0e1624;
+}
+
+.music-note {
+  font-size: 10.5px;
+  color: rgba(234, 242, 255, 0.45);
+}
+
+/* ---------- System Settings ---------- */
+.settings-app {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  color: #0d213a;
+  font-size: 13px;
+}
+
+.settings-sec h3 {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(13, 33, 58, 0.56);
+}
+
+.settings-walls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.wp-tile {
+  height: 62px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  padding: 6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #0b2447;
+  cursor: pointer;
+}
+
+.wp-tile--0 { background: linear-gradient(145deg, #f3f9ff, #9ecaf6); }
+.wp-tile--1 { background: linear-gradient(145deg, #eaf4ff, #c5ddf8); }
+.wp-tile--2 { background: linear-gradient(145deg, #9ac7f8, #4d8ce0); color: #fff; }
+.wp-tile--3 { background: linear-gradient(145deg, #163058, #081326); color: #eaf2ff; }
+.wp-tile.is-active { border-color: #2f78de; box-shadow: 0 0 0 2px rgba(47, 120, 222, 0.22); }
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(145, 186, 228, 0.35);
+  font-weight: 500;
+}
+
+.settings-specs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(145, 186, 228, 0.35);
+}
+
+.settings-specs > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.settings-specs > div > span:first-child {
+  color: rgba(13, 33, 58, 0.6);
+}
