@@ -1,0 +1,949 @@
+import * as THREE from 'three';
+
+const MAX_WIPES = 1024;
+const REFOG_SECONDS = 42.0;
+const CLEAR_CAP = 0.44;
+const CELL_SIZE = 12;
+
+const QUAD_VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+const DECAY_FRAG = /* glsl */ `
+  uniform float uStep;
+  void main() {
+    gl_FragColor = vec4(uStep, 0.0, 0.0, 0.0);
+  }
+`;
+
+const WIPE_VERT = /* glsl */ `
+  attribute vec4 aSeg;
+  attribute vec4 aWipe;
+  uniform vec2 uSize;
+  varying vec2 vPx;
+  varying vec4 vSeg;
+  varying vec4 vWipe;
+  void main() {
+    vec2 a = aSeg.xy;
+    vec2 d = aSeg.zw - a;
+    float len = length(d);
+    vec2 u = len > 1e-3 ? d / len : vec2(1.0, 0.0);
+    vec2 v = vec2(-u.y, u.x);
+    float R = aWipe.x + 1.5;
+    vec2 c = position.xy * 0.5 + 0.5;
+    vec2 px = a + u * mix(-R, len + R, c.x) + v * mix(-R, R, c.y);
+    vPx = px;
+    vSeg = aSeg;
+    vWipe = aWipe;
+    gl_Position = vec4(px.x / uSize.x * 2.0 - 1.0, 1.0 - px.y / uSize.y * 2.0, 0.0, 1.0);
+  }
+`;
+
+const WIPE_FRAG = /* glsl */ `
+  varying vec2 vPx;
+  varying vec4 vSeg;
+  varying vec4 vWipe;
+  void main() {
+    vec2 a = vSeg.xy;
+    vec2 d = vSeg.zw - a;
+    float t = clamp(dot(vPx - a, d) / max(dot(d, d), 1e-6), 0.0, 1.0);
+    float dist = length(vPx - a - d * t);
+    float cov = 1.0 - smoothstep(vWipe.x - 10.0, vWipe.x + 2.0, dist);
+    if (cov <= 0.0) discard;
+    gl_FragColor = vec4(vWipe.y, vWipe.z, vWipe.w, cov);
+  }
+`;
+
+const GLASS_FRAG = /* glsl */ `
+  precision highp float;
+
+  uniform sampler2D uFlora;
+  uniform sampler2D uFloraFog;
+  uniform sampler2D uFog;
+  uniform float uFogOwed;
+  uniform vec2 uSize;
+  uniform vec2 uTexSize;
+  uniform float uTime;
+  uniform float uRunT;
+  uniform vec2 uLight;
+  uniform float uLightSize;
+  uniform float uGlow;
+  uniform vec3 uLightTint;
+  uniform vec3 uVeilCol;
+  uniform float uHumid;
+  uniform float uDensity;
+  uniform float uVeil;
+  uniform float uWaver;
+  uniform float uMistRegrow;
+  uniform float uMistReach;
+  uniform float uStreak;
+  uniform float uMicro;
+  uniform float uMicroSize;
+  uniform float uBeadShare;
+  uniform float uBeadSize;
+  uniform float uRunShare;
+  uniform float uRunSize;
+  uniform float uRunHang;
+  uniform float uJolt;
+  uniform float uTrack;
+  uniform float uLensPx;
+  uniform float uRim;
+  uniform float uShine;
+  uniform float uCaustic;
+  uniform float uDropClear;
+  uniform vec2 uSeedOff;
+
+  varying vec2 vUv;
+
+  #define FOG_R(p) (texture2D(uFog, (p)).r - uFogOwed)
+  #define WET 1.85
+  const float EPS = 0.55;
+
+  float hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  float h21(vec2 c) {
+    return hash(c * 0.0731 + 0.37);
+  }
+
+  vec2 hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.103, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+  }
+
+  vec3 N13(float p) {
+    vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.11369, 0.13787));
+    p3 += dot(p3, p3.yzx + 19.19);
+    return fract(vec3((p3.x + p3.y) * p3.z, (p3.x + p3.z) * p3.y, (p3.y + p3.z) * p3.x));
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * vnoise(p);
+      p = p * 2.03 + vec2(17.1, 31.7);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  vec2 coverUv(vec2 uv) {
+    float screenAsp = uSize.x / max(uSize.y, 1.0);
+    float texAsp = uTexSize.x / max(uTexSize.y, 1.0);
+    vec2 scale = screenAsp > texAsp
+      ? vec2(1.0, texAsp / screenAsp)
+      : vec2(screenAsp / texAsp, 1.0);
+    return (uv - 0.5) * scale + 0.5;
+  }
+
+  float backLight(vec2 uv) {
+    vec2 d = (uv - uLight) * vec2(uSize.x / max(uSize.y, 1.0), 1.0);
+    return exp(-dot(d, d) / (uLightSize * uLightSize));
+  }
+
+  float humidity(vec2 uv) {
+    float p = fbm(uv * vec2(2.4, 1.6) + uSeedOff);
+    float edgeBoost = smoothstep(0.45, 0.95, length((uv - 0.5) * vec2(1.6, 1.8)));
+    float h = 1.0 - 0.24 * (1.0 - smoothstep(0.28, 0.74, p));
+    h *= 0.92 + 0.14 * edgeBoost;
+    return uHumid * h;
+  }
+
+  float saw(float b, float t) {
+    return smoothstep(0.0, b, t) * (1.0 - smoothstep(b, 1.0, t));
+  }
+
+  float cone(vec2 d, float r) {
+    d.y *= d.y > 0.0 ? 0.88 : 1.1;
+    return 1.0 - smoothstep(0.0, 1.0, length(d) / (r * 1.55));
+  }
+
+  float wander(float y, float wl, float amp) {
+    float a = y * 6.2831853 / wl;
+    return amp * sin(a + sin(a));
+  }
+
+  void runLayer(vec2 px, float k, float salt, inout vec3 f, inout vec2 w, inout float track) {
+    float R0 = uRunSize * k;
+    float cw = R0 * 6.0;
+    float col = floor(px.x / cw);
+    float v = 7.0 * R0 * (0.75 + 0.5 * h21(vec2(col, salt)));
+    float y0 = 0.6;
+    float ch = v * uTrack / y0;
+    float ys = px.y - v * uRunT + h21(vec2(salt + 3.0, col)) * ch;
+    float j = floor(ys / ch);
+    float sy = ys / ch - j;
+    vec3 n = N13(col * 35.2 + j * 2376.1 + salt);
+    if (n.y > uRunShare) return;
+    vec3 m = N13(col * 71.7 + j * 1731.3 + salt * 3.1);
+    vec3 q = N13(col * 13.3 + j * 911.7 + salt * 7.3);
+    float top = px.y - sy * ch;
+    float mid = top + y0 * ch;
+    float beat = uRunHang * (0.75 + 0.5 * m.z);
+    float A = uJolt * 0.56 * v * beat;
+    float dy = mid - (saw(0.85, fract(uRunT / beat + n.z)) - 0.5) * A;
+    float s = uSize.y * mix(-0.08, 0.82, pow(m.x, 1.4));
+    float e = s + uSize.y * mix(0.14, 1.18, pow(m.y, 0.8));
+    float yd = clamp(dy, s, e);
+    float R = R0 * (0.75 + 0.5 * q.x);
+    float sz = smoothstep(s - (1.0 - y0) * ch * 0.5, s, mid);
+    sz *= mix(1.0, 0.55, smoothstep(e, e + 2.0 * R, dy));
+    sz *= smoothstep(0.0, 0.15 * ch, e - top);
+    float wl = R * (10.0 + 8.0 * q.y);
+    float amp = (q.z - 0.5) * 1.2 * R0;
+    float cx = (col + 0.5) * cw + (n.x - 0.5) * 1.6 * R0;
+    float r = R * sqrt(sz);
+    float sp = R * 4.6;
+    for (int i = 0; i < 3; i++) {
+      vec2 p = px + (i == 1 ? vec2(EPS, 0.0) : (i == 2 ? vec2(0.0, EPS) : vec2(0.0)));
+      float x = cx + wander(p.y, wl, amp);
+      float c = sz > 0.02 ? cone(vec2(p.x - x, p.y - yd), r) : 0.0;
+      float row = floor(p.y / sp);
+      vec3 b = N13(row * 7.31 + j * 131.7 + col * 17.9 + salt);
+      float bc = 0.0;
+      float br = 0.0;
+      if (b.y < 0.85 && p.y > s && p.y < yd + R) {
+        br = R * (0.62 + 0.28 * b.z);
+        float behind = smoothstep(-0.3 * R, 0.3 * R, yd - p.y);
+        float keep = step(fract(b.y * 13.7), 0.3);
+        float fade = sqrt(clamp((p.y - top) / (y0 * ch), 0.0, 1.0)) * smoothstep(s, s + R, p.y);
+        fade *= max(keep, 1.0 - smoothstep(1.5 * R, 4.5 * R, yd - p.y));
+        bc = cone(vec2(p.x - x - (b.x - 0.5) * 0.4 * R, p.y - (row + 0.5) * sp), br) * behind * fade;
+      }
+      if (i == 0) {
+        f.x += c + bc;
+        w += vec2(c * r + bc * br, c + bc);
+      } else if (i == 1) f.y += c + bc;
+      else f.z += c + bc;
+    }
+    if (px.y > s && px.y < yd) {
+      float rl = clamp(sy / y0, 0.0, 1.0);
+      float hw = R * 0.85 * (0.6 + 0.4 * rl);
+      float t = 1.0 - smoothstep(hw - 1.0, hw + 0.5, abs(px.x - cx - wander(px.y, wl, amp)));
+      track = max(track, t * smoothstep(0.0, 0.5, rl) * smoothstep(s, s + R, px.y));
+    }
+  }
+
+  void beadLayer(vec2 px, float mist, inout vec3 f, inout vec2 w) {
+    float cell = uBeadSize / 0.18;
+    vec2 c = floor(px / cell + uSeedOff * 3.0);
+    if (h21(c + 211.0) > uBeadShare) return;
+    vec3 n = N13(c.x * 107.45 + c.y * 3543.654);
+    float r = uBeadSize * (0.3 + 0.7 * n.z * n.z) * smoothstep(0.2, 1.05, mist);
+    if (r < 0.3) return;
+    vec2 o = (c + 0.5 + (n.xy - 0.5) * 0.4 - uSeedOff * 3.0) * cell;
+    float v = cone(px - o, r);
+    f += vec3(v, cone(px + vec2(EPS, 0.0) - o, r), cone(px + vec2(0.0, EPS) - o, r));
+    w += vec2(v * r, v);
+  }
+
+  void breath(vec2 px, float mist, out float h, out vec2 n, out float rad) {
+    h = 0.0;
+    n = vec2(0.0);
+    rad = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float cell = uMicroSize * (i == 0 ? 3.4 : (i == 1 ? 7.0 : 13.0));
+      vec2 p = px / cell + uSeedOff + fi * 3.7;
+      vec2 c = floor(p);
+      vec2 f = p - c;
+      float share = uMicro * (i == 0 ? 0.95 : (i == 1 ? 0.6 : 0.32));
+      if (h21(c + fi * 101.0) > share) continue;
+      float r = (0.13 + 0.15 * h21(c + 17.0)) * smoothstep(0.12 + fi * 0.2, 0.7 + fi * 0.15, mist);
+      if (r * cell <= rad) continue;
+      vec2 o = 0.5 + (vec2(h21(c + 41.0), h21(c + 83.0)) - 0.5) * 0.44;
+      vec2 d = (f - o) / max(r, 1e-4);
+      float q = dot(d, d);
+      if (q < 1.0) {
+        h = sqrt(1.0 - q);
+        n = d;
+        rad = r * cell;
+      }
+    }
+  }
+
+  vec3 dropLight(vec3 col, vec2 n, float h, float m, float rad) {
+    col *= 1.0 - uRim * m * smoothstep(0.5, 1.0, length(n)) * 0.62 * smoothstep(1.2, 4.0, rad);
+    vec3 n3 = normalize(vec3(n * 1.5, max(h, 0.04)));
+    float spec = pow(max(dot(n3, normalize(vec3(-0.42, -0.62, 0.9))), 0.0), 40.0);
+    return col + uShine * m * spec;
+  }
+
+  void main() {
+    vec2 uv = vec2(vUv.x, 1.0 - vUv.y); // top-down screen UV
+    vec2 px = uv * uSize;
+    vec4 glass = texture2D(uFog, vec2(uv.x, 1.0 - uv.y));
+    float cleared = clamp(glass.r - uFogOwed, 0.0, 1.0);
+
+    // 6-tap organic misty edge regrowth so wiped trails close softly with noise
+    if (uMistRegrow > 0.0 && cleared > 0.01) {
+      float wide = 0.0;
+      for (int i = 0; i < 6; i++) {
+        float a = float(i) * 1.0471976 + 0.5;
+        wide += FOG_R(vec2(uv.x, 1.0 - uv.y) + vec2(cos(a), sin(a)) * uMistReach / uSize);
+      }
+      wide = clamp(wide / 6.0, 0.0, 1.0);
+      float rag = vnoise(px / 6.0) * 0.6 + vnoise(px / 2.1) * 0.4;
+      float eff = min(cleared, wide) - 0.22 * (rag - 0.5) * (1.0 - cleared);
+      cleared = clamp(mix(cleared, eff, uMistRegrow * smoothstep(0.94, 0.70, cleared)), 0.0, 1.0);
+    }
+
+    float mist = humidity(uv) * smoothstep(0.28, 1.0, 1.0 - cleared);
+
+    vec3 f = vec3(0.0);
+    vec2 w = vec2(0.0);
+    float track = 0.0;
+    runLayer(px, 1.0, 0.0, f, w, track);
+    runLayer(px, 0.56, 17.0, f, w, track);
+    mist *= 1.0 - track * 0.92;
+    beadLayer(px, mist * WET, f, w);
+
+    float h;
+    vec2 n;
+    float rad;
+    breath(px, mist * WET, h, n, rad);
+    float m = rad > 0.0 ? clamp((1.0 - length(n)) * rad * 1.6, 0.0, 1.0) : 0.0;
+    float caustic = 0.0;
+    if (f.x > 0.25) {
+      vec2 grad = (f.yz - f.x) / EPS;
+      float gl = length(grad);
+      float cov = clamp((f.x - 0.3) / max(gl, 1e-3) / 0.6 + 0.5, 0.0, 1.0);
+      if (cov > 0.0) {
+        float rho = 1.0 - clamp((f.x - 0.3) / 0.7, 0.0, 1.0);
+        vec2 n2 = (gl > 1e-5 ? -grad / gl : vec2(0.0)) * rho;
+        n = mix(n, n2, cov);
+        h = mix(h, sqrt(max(0.0, 1.0 - rho * rho)), cov);
+        rad = mix(rad, w.x / max(w.y, 1e-4), cov);
+        m = max(m, cov);
+        caustic = cov * smoothstep(0.1, 0.8, n2.y) * (1.0 - smoothstep(0.75, 1.0, length(n2)));
+      }
+    }
+
+    // Subtle living drift across the glass plane
+    vec2 wv = vec2(
+      vnoise(uv * 3.0 + vec2(uTime * 0.05, 3.1)),
+      vnoise(uv * 3.0 + vec2(7.7, uTime * 0.04))
+    ) - 0.5;
+    vec2 gUv = vUv + wv * uWaver / uSize;
+
+    // Sample sharp botanical layer (with lens refraction under droplets) & blurred mist layer
+    vec2 refractOff = vec2(-n.x, n.y) * m * min(uLensPx, rad * 2.5) / uSize;
+    vec3 clearCol = texture2D(uFlora, clamp(coverUv(gUv + refractOff), 0.001, 0.999)).rgb;
+
+    // Multi-tap golden-angle soft scatter over pre-blurred botanical texture
+    vec3 spreadCol = texture2D(uFloraFog, clamp(coverUv(gUv), 0.001, 0.999)).rgb;
+    vec2 asp = vec2(uSize.y / max(uSize.x, 1.0), 1.0);
+    float a0 = hash22(px + 7.7).x * 6.2831853;
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i) + 0.5;
+      float a = a0 + fi * 2.3999632;
+      vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / 6.0) * 0.012 * asp;
+      spreadCol += texture2D(uFloraFog, clamp(coverUv(gUv + o), 0.001, 0.999)).rgb;
+    }
+    spreadCol /= 7.0;
+
+    float fog0 = (1.0 - exp(-mist * uDensity * 2.35)) * (1.0 - m * uDropClear);
+    // Keep wiped regions crystal-sharp; misty regions soft & dreamlike
+    vec3 col = mix(clearCol, spreadCol, fog0);
+
+    // Cool glacial frost veil with backlit glow behind the lotus & peonies
+    float bl = backLight(uv);
+    vec3 veil = uVeilCol * (0.76 + uGlow * bl * uLightTint);
+    col = mix(col, veil, fog0 * uVeil);
+
+    // Anisotropic wet wipe streaks aligned to pointer drag direction
+    if (cleared > 0.02 && uStreak > 0.0) {
+      float ang = 0.5 * atan(glass.b, glass.g);
+      vec2 dir = vec2(cos(ang), sin(ang));
+      float st = vnoise(vec2(
+        mod(dot(px, vec2(-dir.y, dir.x)) * 0.42, 289.0),
+        mod(dot(px, dir) * 0.018, 289.0)
+      ));
+      col = mix(col, veil, uStreak * cleared * smoothstep(0.52, 0.86, st) * 0.24);
+    }
+
+    // Gentle crisp caustics & specular glint inside droplets
+    col += uCaustic * caustic * vec3(0.75, 0.88, 1.0) * 0.34;
+    col = dropLight(col, n, h, m, rad);
+
+    // Subtle cool arctic vignette for menu-bar & desktop-icon legibility
+    float topBarShade = (1.0 - smoothstep(0.0, 0.14, uv.y)) * 0.06;
+    col = mix(col, vec3(0.055, 0.115, 0.205), topBarShade);
+
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  }
+`;
+
+function pointToSegDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+}
+
+export function createFrostedFloraWallpaper(container, options = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'macos__flora-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  let width = Math.max(2, container.clientWidth || 1280);
+  let height = Math.max(2, container.clientHeight || 720);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    });
+  } catch {
+    // Graceful static CSS fallback if WebGL is unavailable
+    canvas.style.display = 'none';
+    return {
+      element: canvas,
+      pause() {},
+      resume() {},
+      setActive() {},
+      resize() {},
+      wipeAt() {},
+      resetFog() {},
+      dispose() {},
+    };
+  }
+
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(width, height, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.autoClear = true;
+
+  // Placeholder 2x2 textures until WebP assets finish loading
+  const makePlaceholder = (r, g, b) => {
+    const data = new Uint8Array([r, g, b, 255, r, g, b, 255, r, g, b, 255, r, g, b, 255]);
+    const tex = new THREE.DataTexture(data, 2, 2, THREE.RGBAFormat);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  let floraTex = makePlaceholder(22, 46, 82);
+  let floraFogTex = makePlaceholder(108, 152, 198);
+
+  const fogTarget = new THREE.WebGLRenderTarget(
+    Math.max(2, Math.round(width * 0.5)),
+    Math.max(2, Math.round(height * 0.5)),
+    {
+      type: THREE.UnsignedByteType,
+      depthBuffer: false,
+      stencilBuffer: false,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      generateMipmaps: false,
+    }
+  );
+
+  // Persistent wipe simulation grid for clear-cap acceleration
+  let gw = Math.max(2, Math.ceil(width / CELL_SIZE));
+  let gh = Math.max(2, Math.ceil(height / CELL_SIZE));
+  let wipedGrid = new Float32Array(gw * gh).fill(-1e6);
+
+  const resetGrid = () => {
+    gw = Math.max(2, Math.ceil(width / CELL_SIZE));
+    gh = Math.max(2, Math.ceil(height / CELL_SIZE));
+    wipedGrid = new Float32Array(gw * gh).fill(-1e6);
+  };
+
+  // Offscreen wipe + decay scene
+  const fogScene = new THREE.Scene();
+  const fogCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  const decayMat = new THREE.ShaderMaterial({
+    uniforms: { uStep: { value: 0 } },
+    vertexShader: QUAD_VERT,
+    fragmentShader: DECAY_FRAG,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.ReverseSubtractEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendEquationAlpha: THREE.ReverseSubtractEquation,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+  const decayMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), decayMat);
+  decayMesh.frustumCulled = false;
+  decayMesh.renderOrder = 0;
+
+  const baseQuad = new THREE.PlaneGeometry(2, 2);
+  const wipeGeo = new THREE.InstancedBufferGeometry();
+  wipeGeo.index = baseQuad.index;
+  wipeGeo.setAttribute('position', baseQuad.getAttribute('position'));
+  const aSegAttr = new THREE.InstancedBufferAttribute(new Float32Array(MAX_WIPES * 4), 4);
+  aSegAttr.setUsage(THREE.DynamicDrawUsage);
+  const aWipeAttr = new THREE.InstancedBufferAttribute(new Float32Array(MAX_WIPES * 4), 4);
+  aWipeAttr.setUsage(THREE.DynamicDrawUsage);
+  wipeGeo.setAttribute('aSeg', aSegAttr);
+  wipeGeo.setAttribute('aWipe', aWipeAttr);
+  wipeGeo.instanceCount = 0;
+
+  const wipeMat = new THREE.ShaderMaterial({
+    uniforms: { uSize: { value: new THREE.Vector2(width, height) } },
+    vertexShader: WIPE_VERT,
+    fragmentShader: WIPE_FRAG,
+    transparent: true,
+    blending: THREE.NormalBlending,
+    depthTest: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const wipeMesh = new THREE.Mesh(wipeGeo, wipeMat);
+  wipeMesh.frustumCulled = false;
+  wipeMesh.renderOrder = 1;
+  fogScene.add(decayMesh, wipeMesh);
+
+  // Main composite glass scene
+  const glassScene = new THREE.Scene();
+  const glassCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  const uniforms = {
+    uFlora: { value: floraTex },
+    uFloraFog: { value: floraFogTex },
+    uFog: { value: fogTarget.texture },
+    uFogOwed: { value: 0 },
+    uSize: { value: new THREE.Vector2(width, height) },
+    uTexSize: { value: new THREE.Vector2(1600, 900) },
+    uTime: { value: 0 },
+    uRunT: { value: 14.0 },
+    uLight: { value: new THREE.Vector2(0.56, 0.42) },
+    uLightSize: { value: 0.56 },
+    uGlow: { value: 0.48 },
+    uLightTint: { value: new THREE.Color('#eef6ff') },
+    uVeilCol: { value: new THREE.Color('#b6d6f4') },
+    uHumid: { value: 0.96 },
+    uDensity: { value: 1.02 },
+    uVeil: { value: 0.22 },
+    uWaver: { value: 1.4 },
+    uMistRegrow: { value: 0.72 },
+    uMistReach: { value: 24.0 },
+    uStreak: { value: 0.26 },
+    uMicro: { value: 0.52 },
+    uMicroSize: { value: 1.25 },
+    uBeadShare: { value: 0.22 },
+    uBeadSize: { value: 2.9 },
+    uRunShare: { value: 0.22 },
+    uRunSize: { value: 5.2 },
+    uRunHang: { value: 4.3 },
+    uJolt: { value: 0.52 },
+    uTrack: { value: 18.0 },
+    uLensPx: { value: 26.0 },
+    uRim: { value: 0.42 },
+    uShine: { value: 0.58 },
+    uCaustic: { value: 0.48 },
+    uDropClear: { value: 0.76 },
+    uSeedOff: { value: new THREE.Vector2(1.7, 2.9) },
+  };
+
+  const glassGeo = new THREE.PlaneGeometry(2, 2);
+  const glassMat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: QUAD_VERT,
+    fragmentShader: GLASS_FRAG,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+  glassMesh.frustumCulled = false;
+  glassScene.add(glassMesh);
+
+  // Queue of pending wipe capsule segments
+  const wipes = [];
+  let freshFog = true;
+  let owedDecay = 0;
+  let simTime = 0;
+  let lastWipe = -1e6;
+  let lastCapCheck = -1;
+  let excessClear = 0;
+  let active = true;
+  let paused = false;
+  let disposed = false;
+  let rafId = 0;
+  let lastFrame = performance.now();
+  let lastPointer = null;
+  let pointerIdleTimer = 0;
+
+  const markWipeGrid = (ax, ay, bx, by, r) => {
+    const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - r) / CELL_SIZE));
+    const x1 = Math.min(gw - 1, Math.floor((Math.max(ax, bx) + r) / CELL_SIZE));
+    const y0 = Math.max(0, Math.floor((Math.min(ay, by) - r) / CELL_SIZE));
+    const y1 = Math.min(gh - 1, Math.floor((Math.max(ay, by) + r) / CELL_SIZE));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (pointToSegDist((x + 0.5) * CELL_SIZE, (y + 0.5) * CELL_SIZE, ax, ay, bx, by) < r + CELL_SIZE * 0.5) {
+          wipedGrid[y * gw + x] = simTime;
+        }
+      }
+    }
+  };
+
+  const enqueueWipe = (ax, ay, bx, by, radius = 38) => {
+    if (wipes.length >= MAX_WIPES * 8) return;
+    const ang = Math.atan2(by - ay, bx - ax);
+    wipes.push(ax, ay, bx, by, radius, 1.0, Math.cos(2 * ang), Math.sin(2 * ang));
+    lastWipe = simTime;
+    markWipeGrid(ax, ay, bx, by, radius);
+  };
+
+  // Gentle artistic dew-wipe curve on boot so the flowers peek crisply behind mist right away
+  const seedInitialPeek = () => {
+    const pts = [
+      [0.34, 0.56],
+      [0.41, 0.50],
+      [0.48, 0.46],
+      [0.54, 0.44],
+      [0.60, 0.42],
+    ];
+    for (let i = 0; i < pts.length - 1; i++) {
+      enqueueWipe(
+        pts[i][0] * width,
+        pts[i][1] * height,
+        pts[i + 1][0] * width,
+        pts[i + 1][1] * height,
+        46
+      );
+    }
+  };
+
+  const clearColorTmp = new THREE.Color();
+
+  const stepFog = (dt) => {
+    const count = Math.min(MAX_WIPES, wipes.length / 8);
+    if (count > 0) {
+      const segArr = aSegAttr.array;
+      const wipeArr = aWipeAttr.array;
+      for (let i = 0; i < count; i++) {
+        const base = i * 8;
+        const o = i * 4;
+        segArr[o] = wipes[base];
+        segArr[o + 1] = wipes[base + 1];
+        segArr[o + 2] = wipes[base + 2];
+        segArr[o + 3] = wipes[base + 3];
+        wipeArr[o] = wipes[base + 4];
+        wipeArr[o + 1] = wipes[base + 5];
+        wipeArr[o + 2] = wipes[base + 6];
+        wipeArr[o + 3] = wipes[base + 7];
+      }
+      wipes.splice(0, count * 8);
+      aSegAttr.needsUpdate = true;
+      aWipeAttr.needsUpdate = true;
+    }
+
+    wipeGeo.instanceCount = count;
+    wipeMesh.visible = count > 0;
+
+    // Smooth clear-cap acceleration if > CLEAR_CAP of pane is wiped
+    let extraDecay = 0;
+    if (simTime - lastCapCheck > 0.3 || simTime < lastCapCheck) {
+      lastCapCheck = simTime;
+      let clearedCells = 0;
+      const total = wipedGrid.length;
+      const threshold = REFOG_SECONDS * 0.65;
+      for (let i = 0; i < total; i++) {
+        if (simTime - wipedGrid[i] < threshold) clearedCells++;
+      }
+      excessClear = Math.max(0, clearedCells / Math.max(1, total) - CLEAR_CAP);
+    }
+    if (excessClear > 0) {
+      extraDecay = Math.min(0.4, excessClear * 1.65) * Math.min(dt, 0.1);
+      const shift = extraDecay * REFOG_SECONDS;
+      for (let i = 0; i < wipedGrid.length; i++) wipedGrid[i] -= shift;
+    }
+
+    const recentlyWiped = simTime - lastWipe < REFOG_SECONDS + 1.0;
+    owedDecay = recentlyWiped ? owedDecay + dt / REFOG_SECONDS + extraDecay : 0;
+
+    decayMesh.visible = owedDecay >= 1 / 128;
+    if (decayMesh.visible) {
+      decayMat.uniforms.uStep.value = owedDecay;
+      owedDecay = 0;
+    }
+    uniforms.uFogOwed.value = owedDecay;
+
+    if (!freshFog && !wipeMesh.visible && !decayMesh.visible) return;
+
+    const prevTarget = renderer.getRenderTarget();
+    const prevAutoClear = renderer.autoClear;
+    renderer.getClearColor(clearColorTmp);
+    const prevAlpha = renderer.getClearAlpha();
+
+    renderer.setRenderTarget(fogTarget);
+    if (freshFog) {
+      renderer.setClearColor(0x00ff00, 1);
+      renderer.clear();
+      freshFog = false;
+    }
+    renderer.autoClear = false;
+    renderer.render(fogScene, fogCam);
+    renderer.autoClear = prevAutoClear;
+    renderer.setRenderTarget(prevTarget);
+    renderer.setClearColor(clearColorTmp, prevAlpha);
+  };
+
+  const renderFrame = (dt) => {
+    simTime += dt;
+    uniforms.uTime.value = simTime;
+    uniforms.uRunT.value += dt * 0.85;
+    stepFog(dt);
+    renderer.render(glassScene, glassCam);
+  };
+
+  const loop = (now) => {
+    if (disposed || paused || !active) {
+      rafId = 0;
+      return;
+    }
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+    lastFrame = now;
+    renderFrame(dt);
+    rafId = requestAnimationFrame(loop);
+  };
+
+  const startLoop = () => {
+    if (disposed || paused || !active) return;
+    if (prefersReduced) {
+      renderFrame(0.016);
+      return;
+    }
+    if (!rafId) {
+      lastFrame = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+  };
+
+  const stopLoop = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
+
+  // Load processed metadata-free botanical WebP assets
+  const loader = new THREE.TextureLoader();
+  let texturesLoaded = 0;
+  const onAssetReady = () => {
+    texturesLoaded++;
+    if (texturesLoaded >= 1) {
+      renderFrame(0.016);
+      startLoop();
+    }
+  };
+
+  loader.load('/public/assets/wallpapers/glacial-flora.webp', (tex) => {
+    if (disposed) {
+      tex.dispose();
+      return;
+    }
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.generateMipmaps = false;
+    const old = floraTex;
+    floraTex = tex;
+    uniforms.uFlora.value = tex;
+    if (tex.image?.width && tex.image?.height) {
+      uniforms.uTexSize.value.set(tex.image.width, tex.image.height);
+    }
+    old.dispose();
+    onAssetReady();
+  });
+
+  loader.load('/public/assets/wallpapers/glacial-flora-fog.webp', (tex) => {
+    if (disposed) {
+      tex.dispose();
+      return;
+    }
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.generateMipmaps = false;
+    const old = floraFogTex;
+    floraFogTex = tex;
+    uniforms.uFloraFog.value = tex;
+    old.dispose();
+    onAssetReady();
+  });
+
+  // Non-blocking pointer/touch wipe listener on container
+  const mapClientToLocal = (clientX, clientY) => {
+    const rect = container.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const u = (clientX - rect.left) / rect.width;
+    const v = (clientY - rect.top) / rect.height;
+    if (u < -0.02 || u > 1.02 || v < -0.02 || v > 1.02) return null;
+    return {
+      x: Math.min(width, Math.max(0, u * width)),
+      y: Math.min(height, Math.max(0, v * height)),
+    };
+  };
+
+  const isOverOpaqueUI = (target) => {
+    if (!target || typeof target.closest !== 'function') return false;
+    return Boolean(
+      target.closest('.macos__win') ||
+        target.closest('.macos__bar') ||
+        target.closest('.macos__dock') ||
+        target.closest('.macos__cc') ||
+        target.closest('.macos__ctx')
+    );
+  };
+
+  const handlePointerMove = (e) => {
+    if (!active || paused || prefersReduced) return;
+    if (isOverOpaqueUI(e.target)) {
+      lastPointer = null;
+      return;
+    }
+    const pt = mapClientToLocal(e.clientX, e.clientY);
+    if (!pt) {
+      lastPointer = null;
+      return;
+    }
+    const prev = lastPointer;
+    lastPointer = pt;
+    clearTimeout(pointerIdleTimer);
+    pointerIdleTimer = setTimeout(() => {
+      lastPointer = null;
+    }, 140);
+
+    if (!prev) {
+      enqueueWipe(pt.x, pt.y, pt.x + 0.5, pt.y + 0.5, 34);
+      return;
+    }
+    const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
+    if (dist < 1.2) return;
+    if (dist > 180) {
+      enqueueWipe(pt.x, pt.y, pt.x + 0.5, pt.y + 0.5, 34);
+      return;
+    }
+    enqueueWipe(prev.x, prev.y, pt.x, pt.y, 38);
+  };
+
+  const handleTouchMove = (e) => {
+    if (!e.touches?.length) return;
+    const t = e.touches[0];
+    handlePointerMove({ clientX: t.clientX, clientY: t.clientY, target: e.target });
+  };
+
+  const handlePointerLeave = () => {
+    lastPointer = null;
+  };
+
+  container.addEventListener('pointermove', handlePointerMove, { passive: true });
+  container.addEventListener('touchmove', handleTouchMove, { passive: true });
+  container.addEventListener('pointerleave', handlePointerLeave, { passive: true });
+
+  const resize = () => {
+    if (disposed) return;
+    const nw = Math.max(2, container.clientWidth || 1280);
+    const nh = Math.max(2, container.clientHeight || 720);
+    if (nw === width && nh === height) return;
+    width = nw;
+    height = nh;
+    renderer.setSize(width, height, false);
+    fogTarget.setSize(Math.max(2, Math.round(width * 0.5)), Math.max(2, Math.round(height * 0.5)));
+    uniforms.uSize.value.set(width, height);
+    wipeMat.uniforms.uSize.value.set(width, height);
+    resetGrid();
+    freshFog = true;
+    seedInitialPeek();
+    if (active && !paused) renderFrame(0.016);
+  };
+
+  // Seed initial subtle dew-wipe opening and paint first frame
+  seedInitialPeek();
+  renderFrame(0.016);
+  if (options.autoStart !== false) startLoop();
+
+  return {
+    element: canvas,
+    pause() {
+      paused = true;
+      stopLoop();
+    },
+    resume() {
+      paused = false;
+      if (active) startLoop();
+    },
+    setActive(isActive) {
+      active = Boolean(isActive);
+      canvas.style.opacity = active ? '1' : '0';
+      canvas.style.visibility = active ? 'visible' : 'hidden';
+      if (active) startLoop();
+      else stopLoop();
+    },
+    resize,
+    wipeAt(u, v, radius = 40) {
+      enqueueWipe(u * width, v * height, u * width + 1, v * height + 1, radius);
+      if (active && !paused && prefersReduced) renderFrame(0.016);
+    },
+    resetFog() {
+      freshFog = true;
+      owedDecay = 0;
+      resetGrid();
+      wipes.length = 0;
+      renderFrame(0.016);
+    },
+    dispose() {
+      disposed = true;
+      stopLoop();
+      clearTimeout(pointerIdleTimer);
+      container.removeEventListener('pointermove', handlePointerMove);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('pointerleave', handlePointerLeave);
+      fogTarget.dispose();
+      decayMesh.geometry.dispose();
+      decayMat.dispose();
+      wipeGeo.dispose();
+      baseQuad.dispose();
+      wipeMat.dispose();
+      glassGeo.dispose();
+      glassMat.dispose();
+      floraTex.dispose();
+      floraFogTex.dispose();
+      renderer.dispose();
+    },
+  };
+}

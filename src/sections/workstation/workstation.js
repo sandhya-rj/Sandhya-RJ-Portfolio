@@ -812,6 +812,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       running = false;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      macOS?.pause?.();
     },
 
     resume() {
@@ -819,6 +820,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       running = true;
       lastFrame = performance.now();
       raf = requestAnimationFrame(tick);
+      macOS?.resume?.();
     },
 
     isRunning() {

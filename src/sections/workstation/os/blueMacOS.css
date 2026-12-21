@@ -7,10 +7,20 @@
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
   color: #0b1b32;
   background:
-    radial-gradient(ellipse 75% 65% at 22% 20%, rgba(255, 255, 255, 0.72) 0%, transparent 60%),
-    radial-gradient(ellipse 70% 60% at 82% 85%, rgba(102, 166, 236, 0.62) 0%, transparent 62%),
-    linear-gradient(145deg, #e1efff 0%, #bedbf9 52%, #8fbcef 100%);
+    radial-gradient(ellipse 70% 60% at 56% 42%, rgba(126, 200, 255, 0.28) 0%, transparent 62%),
+    linear-gradient(155deg, #0c1c34 0%, #163052 54%, #0a1628 100%);
   border-radius: 6px;
+}
+
+.macos__flora-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity 280ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .macos input,
@@ -131,6 +141,18 @@
   font-weight: 500;
   color: #0b1b32;
   z-index: 60;
+}
+
+.macos[data-wallpaper="0"] .macos__bar {
+  background: rgba(12, 26, 46, 0.48);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border-bottom-color: rgba(214, 234, 255, 0.22);
+  color: #f2f8ff;
+}
+
+.macos[data-wallpaper="0"] .macos__bar-btn:hover {
+  background: rgba(178, 218, 255, 0.22);
 }
 
 .macos[data-wallpaper="2"] .macos__bar {
@@ -283,12 +305,14 @@
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
 }
 
+.macos[data-wallpaper="0"] .macos__icon-label,
 .macos[data-wallpaper="2"] .macos__icon-label,
 .macos[data-wallpaper="3"] .macos__icon-label {
-  color: #eef5ff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  color: #f2f8ff;
+  text-shadow: 0 1px 4px rgba(6, 16, 32, 0.78), 0 0 12px rgba(6, 16, 32, 0.42);
 }
 
+.macos[data-wallpaper="0"] .macos__icon-btn { color: #f2f8ff; }
 .macos[data-wallpaper="2"] .macos__icon-btn { color: #e8f2ff; }
 .macos__icon-btn:hover { background: rgba(255, 255, 255, 0.34); }
 
@@ -1002,7 +1026,13 @@
   cursor: pointer;
 }
 
-.wp-tile--0 { background: linear-gradient(145deg, #f3f9ff, #9ecaf6); }
+.wp-tile--0 {
+  background:
+    linear-gradient(180deg, rgba(10, 22, 42, 0.08) 0%, rgba(10, 22, 42, 0.56) 100%),
+    url('/public/assets/wallpapers/glacial-flora.webp') center / cover no-repeat;
+  color: #f2f8ff;
+  text-shadow: 0 1px 3px rgba(6, 16, 32, 0.85);
+}
 .wp-tile--1 { background: linear-gradient(145deg, #eaf4ff, #c5ddf8); }
 .wp-tile--2 { background: linear-gradient(145deg, #9ac7f8, #4d8ce0); color: #fff; }
 .wp-tile--3 { background: linear-gradient(145deg, #163058, #081326); color: #eaf2ff; }

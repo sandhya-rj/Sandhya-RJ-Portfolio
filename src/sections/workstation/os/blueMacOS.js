@@ -10,6 +10,7 @@ import {
   STACK_JSON,
 } from './data.js';
 import { ICONS } from './icons.js';
+import { createFrostedFloraWallpaper } from './frostedFloraWallpaper.js';
 
 const APP_ICONS_BASE = '/public/assets/logos/apps';
 
@@ -353,6 +354,11 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   const windows = new Map();
   let zTop = 10;
   let wallpaperIdx = 0;
+  const floraWallpaper = createFrostedFloraWallpaper(root);
+  root.prepend(floraWallpaper.element);
+  const syncFloraActive = () => {
+    floraWallpaper.setActive(root.dataset.wallpaper === '0');
+  };
 
   const updateClock = () => {
     const now = new Date();
@@ -400,6 +406,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   function cycleWallpaper() {
     wallpaperIdx = (wallpaperIdx + 1) % 4;
     root.dataset.wallpaper = String(wallpaperIdx);
+    syncFloraActive();
   }
 
   /* ---------- Dedicated Projects Finder Window ---------- */
@@ -1215,7 +1222,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   /* ---------- Settings ---------- */
   function buildSettings(body) {
     const walls = [
-      { id: '0', name: 'Ice Studio' },
+      { id: '0', name: 'Glacial Flora' },
       { id: '1', name: 'Arctic Mist' },
       { id: '2', name: 'Glacial Cobalt' },
       { id: '3', name: 'Midnight Satin' },
@@ -1260,6 +1267,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       btn.addEventListener('click', () => {
         root.dataset.wallpaper = btn.dataset.wp;
         wallpaperIdx = Number(btn.dataset.wp);
+        syncFloraActive();
         syncWp();
       });
     });
@@ -1501,10 +1509,18 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     setMobileMode(mobile) {
       root.classList.toggle('is-mobile', Boolean(mobile));
       deskReturnBtn.style.display = mobile ? 'inline-flex' : 'none';
+      requestAnimationFrame(() => floraWallpaper.resize());
+    },
+    pause() {
+      floraWallpaper.pause();
+    },
+    resume() {
+      floraWallpaper.resume();
     },
     getOpenApps: () => [...windows.keys()],
     dispose() {
       clearInterval(clockId);
+      floraWallpaper.dispose();
     },
   };
 }
