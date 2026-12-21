@@ -175,34 +175,21 @@ export const HEIGHT_FRAG = /* glsl */ `
 `;
 
 /**
- * PASS 3 — Finite-Difference Normal, Roughness-Jittered Lighting & Temporal Accumulation Ping-Pong.
- * Exact lighting math preserved (ambient + exp(-15) key + exp(-15) rim + temporal blend).
- * Output luminance is stored cleanly and remapped to Icy Blue Satin in Pass 4.
+ * PASS 3 — Finite-Difference Normal, Smooth Glossy Satin Lighting & Temporal Accumulation Ping-Pong.
+ * Zero random jitter / zero noise: pure smooth specular lobes + Fresnel satin sheen.
  */
 export const SURFACE_FRAG = /* glsl */ `
   precision highp float;
 
-  #define MAX_SAMPLES 16
-
   uniform vec2 uResolution;
   uniform float uTime;
-  uniform float uFrame;
   uniform float uBlend;
   uniform float uRoughness;
-  uniform int uSamples;
   uniform sampler2D uPrevious;
   uniform sampler2D uHeight;
   uniform vec3 uAmbient;
   uniform vec3 uKey;
   uniform vec3 uRim;
-
-  vec4 hash4(vec4 p) {
-    const vec4 k = vec4(0.1031, 0.11369, 0.13787, 0.16379);
-    p = fract(p * k);
-    p += dot(p, p.wxyz + k);
-    p = fract((p.xxyz + p.yzww) * p.zyxw);
-    return fract(sin(p) * 43758.5453);
-  }
 
   float heightAt(vec2 pixel) {
     ivec2 p = clamp(ivec2(pixel), ivec2(0), ivec2(uResolution) - 1);
@@ -210,109 +197,83 @@ export const SURFACE_FRAG = /* glsl */ `
   }
 
   vec3 lightSurface(vec3 normal) {
-    vec3 col = uAmbient * exp(-max(dot(normal, normalize(vec3(1.0))), 0.0));
-    col += uKey * exp(-15.0 * max(1.0 - dot(normal, normalize(vec3(-1.0, 1.0, 1.0))), 0.0));
-    col += uRim * exp(-15.0 * max(1.0 - dot(normal, normalize(vec3(1.0, -1.0, 1.0))), 0.0));
+    vec3 viewDir = vec3(0.0, 0.0, 1.0);
+    vec3 keyDir = normalize(vec3(-0.75, 0.85, 1.0));
+    vec3 rimDir = normalize(vec3(0.85, -0.75, 1.0));
+    vec3 keyHalf = normalize(keyDir + viewDir);
+    vec3 rimHalf = normalize(rimDir + viewDir);
+
+    float ndl = max(dot(normal, normalize(vec3(1.0))), 0.0);
+    vec3 col = uAmbient * exp(-ndl);
+
+    // Wide smooth silk sheen + crisp glossy specular crest (zero stochastic jitter)
+    float keyWide = exp(-6.5 * max(1.0 - dot(normal, keyDir), 0.0));
+    float keySpec = pow(max(dot(normal, keyHalf), 0.0), 18.0);
+    col += uKey * (0.65 * keyWide + 0.72 * keySpec);
+
+    float rimWide = exp(-7.5 * max(1.0 - dot(normal, rimDir), 0.0));
+    float rimSpec = pow(max(dot(normal, rimHalf), 0.0), 16.0);
+    col += uRim * (0.58 * rimWide + 0.62 * rimSpec);
+
+    // Subtle smooth Fresnel satin lift along curved silk folds
+    float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 3.0);
+    col += uRim * (0.14 * fresnel);
+
     return col;
   }
 
   void main() {
     vec2 U = gl_FragCoord.xy;
 
+    // 2px wide smooth central difference avoids 1px micro-staircasing
     vec2 slope = vec2(
-      heightAt(U + vec2(1.0, 0.0)) - heightAt(U - vec2(1.0, 0.0)),
-      heightAt(U + vec2(0.0, 1.0)) - heightAt(U - vec2(0.0, 1.0))
-    );
+      heightAt(U + vec2(1.5, 0.0)) - heightAt(U - vec2(1.5, 0.0)),
+      heightAt(U + vec2(0.0, 1.5)) - heightAt(U - vec2(0.0, 1.5))
+    ) * 0.68;
     slope *= uResolution.y / 720.0;
-    vec3 normal = normalize(vec3(slope, 0.1));
+    vec3 normal = normalize(vec3(slope, 0.14));
 
-    vec3 col = vec3(0.0);
-    for (int i = 0; i < MAX_SAMPLES; i++) {
-      if (i >= uSamples) break;
-      vec3 jitter = hash4(vec4(U, uTime, uFrame * float(uSamples) + float(i))).xyz * 2.0 - 1.0;
-      col += lightSurface(normal + uRoughness * jitter);
-    }
-    col /= float(uSamples);
-
+    vec3 col = lightSurface(normal);
     vec3 previous = texelFetch(uPrevious, ivec2(U), 0).rgb;
     gl_FragColor = vec4(mix(previous, col, uBlend), 1.0);
   }
 `;
 
 /**
- * PASS 4 — Final Icy Blue Satin Color Ramp + Exact Film Grain Composite.
- * Only the final color output is remapped from dark obsidian to luminous Icy Blue Satin:
+ * PASS 4 — Final Mirror-Smooth Icy Blue Satin Color Ramp (ZERO film grain / ZERO dither).
  *   #264E86 -> #3D72B4 -> #8DC2F0 -> #B5D9F8 -> #ECF6FF
  */
 export const COMPOSITE_FRAG = /* glsl */ `
   precision highp float;
 
   uniform vec2 uResolution;
-  uniform float uTime;
   uniform float uExposure;
-  uniform float uGrainAmount;
-  uniform float uGrainSize;
-  uniform float uGrainFps;
-  uniform float uGrainShadows;
-  uniform float uGrainChroma;
   uniform sampler2D uImage;
-
-  float grainHash(vec3 p) {
-    p = fract(p * 0.1031);
-    p += dot(p, p.zyx + 31.32);
-    return fract((p.x + p.y) * p.z);
-  }
-
-  float grainNoise(vec2 cell, float frame, float seed) {
-    return (grainHash(vec3(cell + seed, frame)) + grainHash(vec3(cell + seed + 71.0, frame)) - 1.0) * 2.4495;
-  }
-
-  vec3 filmGrain(vec3 color, float time, float amount, float size, float fps, float shadows, float chroma) {
-    vec2 cell = floor(gl_FragCoord.xy / max(size, 1.0));
-    float frame = fps > 0.0 ? floor(time * fps) : 0.0;
-    vec3 noise = vec3(grainNoise(cell, frame, 0.0));
-    if (chroma > 0.0) {
-      vec3 channels = vec3(
-        noise.r,
-        grainNoise(cell, frame, 137.0),
-        grainNoise(cell, frame, 293.0)
-      );
-      noise = mix(noise, channels, chroma);
-    }
-    float luma = clamp(dot(color, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
-    float response = mix(shadows, 1.0, 4.0 * luma * (1.0 - luma));
-    return color + noise * amount * response;
-  }
 
   void main() {
     vec2 uv = gl_FragCoord.xy / uResolution;
     vec3 raw = uExposure * texture(uImage, uv).rgb;
     float lum = clamp(dot(raw, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
 
-    // Map the low-key lighting range (0.04..0.38) cleanly onto the full
-    // luminous Icy Blue Satin tonal ramp so folds, silk crests, and fluid wakes glow.
-    float tone = clamp((lum - 0.03) / 0.30, 0.0, 1.0);
-    tone = pow(tone, 0.72);
-    float baseLift = 0.22 + 0.14 * smoothstep(0.0, 1.0, uv.y);
+    // Map lighting range smoothly onto the luminous Icy Blue Satin tonal ramp
+    float tone = clamp((lum - 0.025) / 0.34, 0.0, 1.0);
+    tone = pow(tone, 0.74);
+    float baseLift = 0.24 + 0.14 * smoothstep(0.0, 1.0, uv.y);
     tone = clamp(mix(baseLift, 1.0, tone), 0.0, 1.0);
 
-    // Icy Blue Satin palette:
-    //   #264E86 / #3D72B4 shadow troughs -> #8DC2F0 / #B5D9F8 silk midtones -> #ECF6FF specular crests
-    vec3 cDeep  = vec3(0.149, 0.306, 0.525); // #264E86 deep trough anchor
-    vec3 cSteel = vec3(0.239, 0.447, 0.706); // #3D72B4 cerulean shadow fold
-    vec3 cSky   = vec3(0.553, 0.761, 0.941); // #8DC2F0 luminous sky silk midtone
-    vec3 cMist  = vec3(0.710, 0.851, 0.973); // #B5D9F8 satin silk body
-    vec3 cCrest = vec3(0.925, 0.965, 1.000); // #ECF6FF frosted ice-white crest
+    // Smooth glossy Icy Blue Satin palette (pure liquid silk, zero grain)
+    vec3 cDeep  = vec3(0.149, 0.306, 0.525); // #264E86
+    vec3 cSteel = vec3(0.239, 0.447, 0.706); // #3D72B4
+    vec3 cSky   = vec3(0.553, 0.761, 0.941); // #8DC2F0
+    vec3 cMist  = vec3(0.710, 0.851, 0.973); // #B5D9F8
+    vec3 cCrest = vec3(0.925, 0.965, 1.000); // #ECF6FF
 
-    vec3 color = mix(cDeep, cSteel, smoothstep(0.0, 0.22, tone));
-    color = mix(color, cSky, smoothstep(0.14, 0.46, tone));
-    color = mix(color, cMist, smoothstep(0.38, 0.74, tone));
-    color = mix(color, cCrest, smoothstep(0.68, 0.98, tone));
+    vec3 color = mix(cDeep, cSteel, smoothstep(0.0, 0.24, tone));
+    color = mix(color, cSky, smoothstep(0.14, 0.48, tone));
+    color = mix(color, cMist, smoothstep(0.38, 0.76, tone));
+    color = mix(color, cCrest, smoothstep(0.68, 0.99, tone));
 
-    color = filmGrain(color, uTime, uGrainAmount, uGrainSize, uGrainFps, uGrainShadows, uGrainChroma);
-    color = clamp(color, 0.0, 1.0);
-
-    gl_FragColor = vec4(color, 1.0);
+    gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
   }
 `;
 

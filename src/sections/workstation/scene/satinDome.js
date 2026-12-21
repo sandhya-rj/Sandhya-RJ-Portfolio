@@ -13,8 +13,8 @@ import {
  * Exact 4-pass WebGL2 ping-pong FBO fluid + satin background simulation.
  *   Pass 1: Fluid advection, triangle-area divergence/pressure & segment brush (RGBA16F, REPEAT, res * 0.5)
  *   Pass 2: Height field with bicubic B-spline fluid warp (R32F / RGBA16F fallback)
- *   Pass 3: Finite-difference normal, jittered key/rim/ambient lighting & temporal accumulation (RGBA16F)
- *   Pass 4: Composite Icy Blue Satin color ramp + filmGrain rendered behind the 3D desk scene
+ *   Pass 3: Finite-difference normal, smooth glossy key/rim/ambient lighting & temporal accumulation (RGBA16F)
+ *   Pass 4: Composite pure smooth Icy Blue Satin color ramp rendered behind the 3D desk scene (zero grain)
  *
  * Only the final color output is remapped to the Icy Blue Satin palette:
  *   #264E86 -> #3D72B4 -> #8DC2F0 -> #B5D9F8 -> #ECF6FF
@@ -27,17 +27,9 @@ const DEFAULT_CONFIG = {
   speed: 1.0,
   maxPixelRatio: 2,
   surface: {
-    roughness: 0.25,
-    samples: 1,
-    blend: 0.1,
-    resolution: 0.75,
-  },
-  grain: {
-    amount: 0.0085,
-    size: 1.0,
-    fps: 12.0,
-    shadows: 0.3,
-    chroma: 0.0,
+    roughness: 0.0,
+    blend: 0.14,
+    resolution: 0.85,
   },
   fluid: {
     brushSize: 25,
@@ -111,10 +103,8 @@ export function createSatinInfinityDome(scene) {
     uniforms: {
       uResolution: { value: new THREE.Vector2(1, 1) },
       uTime: { value: 0 },
-      uFrame: { value: 0 },
       uBlend: { value: cfg.surface.blend },
       uRoughness: { value: cfg.surface.roughness },
-      uSamples: { value: Math.min(Math.max(Math.round(cfg.surface.samples), 1), 16) },
       uPrevious: { value: null },
       uHeight: { value: null },
       uAmbient: { value: hexToLinearRgb(cfg.ambient) },
@@ -134,13 +124,7 @@ export function createSatinInfinityDome(scene) {
   const compositeMat = new THREE.ShaderMaterial({
     uniforms: {
       uResolution: { value: new THREE.Vector2(1, 1) },
-      uTime: { value: 0 },
       uExposure: { value: cfg.exposure },
-      uGrainAmount: { value: cfg.grain.amount },
-      uGrainSize: { value: cfg.grain.size },
-      uGrainFps: { value: cfg.grain.fps },
-      uGrainShadows: { value: cfg.grain.shadows },
-      uGrainChroma: { value: cfg.grain.chroma },
       uImage: { value: null },
     },
     vertexShader: BG_VERT,
@@ -277,8 +261,8 @@ export function createSatinInfinityDome(scene) {
       heightTarget = new THREE.WebGLRenderTarget(sW, sH, {
         type: fmts.heightType,
         format: fmts.heightFormat,
-        minFilter: THREE.NearestFilter,
-        magFilter: THREE.NearestFilter,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
         wrapS: THREE.ClampToEdgeWrapping,
         wrapT: THREE.ClampToEdgeWrapping,
         depthBuffer: false,
@@ -324,9 +308,9 @@ export function createSatinInfinityDome(scene) {
     renderer.setRenderTarget(heightTarget);
     renderer.render(heightScene, orthoCam);
 
-    // Pass 3: normal + jittered lighting + temporal accumulation
+    // Pass 3: smooth specular lighting + temporal accumulation (zero jitter)
     surfaceMat.uniforms.uTime.value = simTime;
-    surfaceMat.uniforms.uFrame.value = frameCount++ % 100000;
+    frameCount = (frameCount + 1) % 100000;
     surfaceMat.uniforms.uPrevious.value = prevSurf.texture;
     surfaceMat.uniforms.uHeight.value = heightTarget.texture;
     renderer.setRenderTarget(nextSurf);
@@ -409,7 +393,6 @@ export function createSatinInfinityDome(scene) {
         stepSurface(renderer, elapsedSec * cfg.speed);
       }
 
-      compositeMat.uniforms.uTime.value = elapsedSec;
       compositeMat.uniforms.uImage.value = surfaceTargets[0].texture;
 
       renderer.shadowMap.autoUpdate = prevShadowAuto;
