@@ -1,45 +1,243 @@
-import { LINKS, BIO, PROJECTS, STACK_JSON } from './data.js';
+import {
+  LINKS,
+  ABOUT_PARAGRAPHS,
+  ABOUT_MARKDOWN,
+  EXPERIENCE,
+  EXPERIENCE_MARKDOWN,
+  EDUCATION,
+  PROJECTS,
+  TECH_STACK,
+  STACK_JSON,
+} from './data.js';
 import { ICONS } from './icons.js';
 
 const APP_LIST = [
-  { id: 'finder', label: 'Finder', icon: 'finder', style: 'accent' },
-  { id: 'code', label: 'Code', icon: 'code', style: 'dark' },
+  { id: 'projects', label: 'Projects', icon: 'folder', style: 'accent' },
+  { id: 'about', label: 'About Sandhya', icon: 'user', style: 'light' },
+  { id: 'skills', label: 'Tech Stack', icon: 'layers', style: 'accent' },
+  { id: 'chrome', label: 'Chrome', icon: 'chrome', style: 'light' },
+  { id: 'code', label: 'VS Code', icon: 'code', style: 'dark' },
+  { id: 'spotify', label: 'Spotify', icon: 'spotify', style: 'dark' },
   { id: 'terminal', label: 'Terminal', icon: 'terminal', style: 'dark' },
-  { id: 'safari', label: 'Safari', icon: 'safari', style: 'light' },
   { id: 'calculator', label: 'Calculator', icon: 'calculator', style: 'light' },
-  { id: 'music', label: 'Music', icon: 'music', style: 'dark' },
-  { id: 'settings', label: 'Settings', icon: 'settings', style: 'light' },
-  { id: 'notes', label: 'Notes', icon: 'notes', style: 'light' },
   { id: 'messages', label: 'Messages', icon: 'messages', style: 'dark' },
+  { id: 'settings', label: 'Settings', icon: 'settings', style: 'light' },
   { id: 'trash', label: 'Trash', icon: 'trash', style: 'light' },
 ];
 
 const WIN_SPECS = {
-  finder: { title: 'Finder — Projects', w: 860, h: 520, x: 96, y: 56 },
-  code: { title: 'Code — Architecture Specs', w: 800, h: 490, x: 130, y: 74, dark: true },
-  terminal: { title: 'Terminal — zsh', w: 660, h: 420, x: 190, y: 92, dark: true },
-  safari: { title: 'Safari', w: 740, h: 470, x: 155, y: 68 },
-  calculator: { title: 'Calculator', w: 280, h: 380, x: 460, y: 112, dark: true },
-  music: { title: 'Music — Studio Ambient', w: 360, h: 420, x: 360, y: 98, dark: true },
-  settings: { title: 'System Settings', w: 620, h: 430, x: 220, y: 84 },
-  notes: { title: 'Notes — About.md', w: 640, h: 430, x: 210, y: 86 },
-  messages: { title: 'Messages', w: 390, h: 490, x: 410, y: 68, dark: true },
+  projects: { title: 'Projects — Finder', w: 940, h: 580, x: 76, y: 46 },
+  about: { title: 'About Sandhya', w: 880, h: 560, x: 108, y: 56 },
+  skills: { title: 'Tech Stack', w: 820, h: 530, x: 140, y: 66 },
+  chrome: { title: 'Google Chrome', w: 880, h: 540, x: 102, y: 52 },
+  code: { title: 'Visual Studio Code — Sandhya-RJ-Portfolio', w: 880, h: 540, x: 120, y: 62, dark: true },
+  spotify: { title: 'Spotify', w: 420, h: 490, x: 380, y: 74, dark: true },
+  terminal: { title: 'Terminal — zsh', w: 690, h: 430, x: 190, y: 92, dark: true },
+  calculator: { title: 'Calculator', w: 280, h: 380, x: 480, y: 108, dark: true },
+  messages: { title: 'Messages — Connect', w: 400, h: 500, x: 420, y: 68, dark: true },
+  settings: { title: 'System Settings', w: 620, h: 440, x: 220, y: 84 },
   trash: { title: 'Trash', w: 460, h: 300, x: 320, y: 130 },
 };
 
+const BLOCKED_FRAME_HOSTS = ['github.com', 'linkedin.com', 'www.linkedin.com', 'x.com', 'twitter.com'];
+
+function isBlockedFrameUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    return BLOCKED_FRAME_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
+  } catch {
+    return false;
+  }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatBold(text) {
+  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+function renderBanner(p, large = false) {
+  const toneCls = p.bannerTone === 'dark' ? 'proj-banner--dark' : 'proj-banner--light';
+  const sizeCls = large ? 'proj-banner--large' : '';
+  return `
+    <div class="proj-banner ${toneCls} ${sizeCls}">
+      <img src="${p.banner}" alt="${escapeHtml(p.title)} project banner" loading="eager" decoding="async" />
+    </div>
+  `;
+}
+
 function renderProjectCard(p) {
   return `
-    <article class="proj-card">
-      <div class="proj-card__head">
-        <h3>${p.title}</h3>
-      </div>
-      <div class="proj-card__sub">${p.subtitle}</div>
-      <p>${p.description}</p>
-      <div class="proj-tags">
-        ${p.tags.map((t) => `<span class="proj-tag">${t}</span>`).join('')}
+    <article class="proj-card" data-proj-card="${p.id}">
+      ${renderBanner(p, false)}
+      <div class="proj-card__body">
+        <div class="proj-card__head">
+          <span class="proj-card__order">${p.order}.</span>
+          <h3>${escapeHtml(p.title)}</h3>
+        </div>
+        <div class="proj-card__sub">${escapeHtml(p.subtitle)}</div>
+        <p class="proj-card__preview">${escapeHtml(p.preview)}</p>
+        <div class="proj-card__foot">
+          <div class="proj-logos" aria-label="Core technologies">
+            ${p.logos
+              .map(
+                (l) => `
+                <span class="proj-logo" title="${escapeHtml(l.name)}" aria-label="${escapeHtml(l.name)}">
+                  <img src="${l.file}" alt="${escapeHtml(l.name)}" width="22" height="22" />
+                </span>
+              `
+              )
+              .join('')}
+          </div>
+          <button type="button" class="os-btn os-btn--sm" data-proj-open="${p.id}">View details</button>
+        </div>
       </div>
     </article>
   `;
+}
+
+function renderProjectDetail(p) {
+  return `
+    <div class="proj-detail">
+      <button type="button" class="proj-back" data-proj-back>
+        <span class="proj-back__ico">${ICONS.arrowLeft}</span>
+        <span>All Projects</span>
+      </button>
+      ${renderBanner(p, true)}
+      <div class="proj-detail__header">
+        <span class="proj-card__order">${p.order}.</span>
+        <h2>${escapeHtml(p.title)}</h2>
+      </div>
+      <div class="proj-detail__sub">${escapeHtml(p.subtitle)}</div>
+      <div class="proj-detail__copy">
+        ${p.detailParagraphs.map((para) => `<p>${escapeHtml(para)}</p>`).join('')}
+      </div>
+      <div class="proj-principle">${escapeHtml(p.principle)}</div>
+      <div class="proj-stack-strip">
+        <span class="proj-stack-strip__label">Main Stack</span>
+        <span class="proj-stack-strip__items">${escapeHtml(p.stack)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderAboutMeHtml() {
+  return `
+    <div class="about-pane">
+      <div class="about-pane__head">
+        <h2>About Me</h2>
+        <span class="about-pane__file">about.md</span>
+      </div>
+      <div class="about-prose">
+        ${ABOUT_PARAGRAPHS.map((p) => `<p>${formatBold(p)}</p>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderExperienceHtml() {
+  return `
+    <div class="about-pane">
+      <div class="about-pane__head">
+        <h2>Experience</h2>
+        <span class="about-pane__dates">${escapeHtml(EXPERIENCE.dates)}</span>
+      </div>
+      <div class="exp-role">${escapeHtml(EXPERIENCE.role)}</div>
+      <div class="about-prose">
+        ${EXPERIENCE.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderEducationHtml() {
+  return `
+    <div class="about-pane">
+      <div class="about-pane__head">
+        <h2>Education</h2>
+        <span class="about-pane__dates">${escapeHtml(EDUCATION.status)}</span>
+      </div>
+      <div class="edu-card">
+        <h3>${escapeHtml(EDUCATION.degree)}</h3>
+        <div class="edu-card__inst">${escapeHtml(EDUCATION.institution)}</div>
+        <div class="edu-card__loc">${escapeHtml(EDUCATION.location)}</div>
+        <p>${escapeHtml(EDUCATION.notes)}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderTechStackHtml() {
+  return `
+    <div class="skills-pane">
+      <div class="about-pane__head">
+        <h2>Tech Stack</h2>
+        <span class="about-pane__file">offline local badges</span>
+      </div>
+      <div class="skills-groups">
+        ${TECH_STACK.map(
+          (g) => `
+          <section class="skills-group">
+            <h3 class="skills-group__title">${escapeHtml(g.category)}</h3>
+            <div class="skills-row">
+              ${g.items
+                .map(
+                  (it) => `
+                  <span class="skill-badge" style="--badge-color:${it.color};--badge-bg:${it.bg};">
+                    <img src="${it.icon}" alt="" width="16" height="16" aria-hidden="true" />
+                    <span>${escapeHtml(it.name)}</span>
+                  </span>
+                `
+                )
+                .join('')}
+            </div>
+          </section>
+        `
+        ).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function mountProjectsGallery(container) {
+  let activeId = null;
+  const render = () => {
+    if (activeId) {
+      const p = PROJECTS.find((x) => x.id === activeId);
+      if (p) {
+        container.innerHTML = renderProjectDetail(p);
+        container.scrollTop = 0;
+        container.querySelector('[data-proj-back]')?.addEventListener('click', () => {
+          activeId = null;
+          render();
+        });
+        return;
+      }
+    }
+    container.innerHTML = `
+      <div class="proj-grid-head">
+        <h2>Projects</h2>
+        <span class="proj-grid-count">4 flagship builds</span>
+      </div>
+      <div class="proj-grid">
+        ${PROJECTS.map(renderProjectCard).join('')}
+      </div>
+    `;
+    container.scrollTop = 0;
+    container.querySelectorAll('[data-proj-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeId = btn.dataset.projOpen;
+        render();
+      });
+    });
+  };
+  render();
 }
 
 export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
@@ -47,13 +245,15 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   root.className = 'macos';
   root.dataset.wallpaper = '0';
 
-  const desktopIcons = ['finder', 'code', 'terminal', 'music', 'notes', 'messages'];
+  const desktopIcons = ['projects', 'about', 'skills', 'chrome', 'code', 'spotify', 'terminal', 'messages'];
 
   root.innerHTML = `
     <div class="macos__bar">
       <div class="macos__bar-left">
         <span class="macos__brand">${ICONS.apple}<span data-active-app>Finder</span></span>
-        <button type="button" class="macos__bar-btn" data-open="finder">Projects</button>
+        <button type="button" class="macos__bar-btn" data-open="projects">Projects</button>
+        <button type="button" class="macos__bar-btn" data-open="about">About</button>
+        <button type="button" class="macos__bar-btn" data-open="skills">Tech Stack</button>
         <button type="button" class="macos__bar-btn" data-open="terminal">Terminal</button>
         <button type="button" class="macos__bar-btn" data-open="messages">Connect</button>
       </div>
@@ -69,7 +269,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       <div class="macos__cc-title">Quick Links</div>
       <a class="macos__cc-item" href="${LINKS.github}" target="_blank" rel="noopener noreferrer"><span>GitHub</span><span>github.com/sandhya-rj</span></a>
       <a class="macos__cc-item" href="${LINKS.linkedin}" target="_blank" rel="noopener noreferrer"><span>LinkedIn</span><span>in/sandhya-rj</span></a>
-      <button type="button" class="macos__cc-item" data-cc-copy><span>Copy Email</span><span data-cc-copy-lbl>sandhyarj777@gmail.com</span></button>
+      <button type="button" class="macos__cc-item" data-cc-copy><span>Copy Email</span><span data-cc-copy-lbl>${LINKS.email}</span></button>
       <button type="button" class="macos__cc-item" data-wp-next><span>Wallpaper</span><span>Cycle</span></button>
     </div>
 
@@ -77,12 +277,24 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       ${desktopIcons
         .map((id) => {
           const app = APP_LIST.find((a) => a.id === id);
-          const cls = app.style === 'accent' ? 'macos__icon-glyph--accent' : app.style === 'dark' ? 'macos__icon-glyph--dark' : '';
-          const label = id === 'finder' ? 'Projects' : id === 'notes' ? 'About.md' : id === 'messages' ? 'Connect' : app.label;
+          const cls =
+            app.style === 'accent'
+              ? 'macos__icon-glyph--accent'
+              : app.style === 'dark'
+              ? 'macos__icon-glyph--dark'
+              : '';
+          const shortLabel =
+            id === 'about'
+              ? 'About'
+              : id === 'messages'
+              ? 'Connect'
+              : id === 'skills'
+              ? 'Tech Stack'
+              : app.label;
           return `
             <button type="button" class="macos__icon-btn" data-dbl-open="${id}">
               <span class="macos__icon-glyph ${cls}">${ICONS[app.icon]}</span>
-              <span>${label}</span>
+              <span>${shortLabel}</span>
             </button>
           `;
         })
@@ -94,7 +306,12 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     <div class="macos__launchpad" data-launchpad>
       <div class="lp-grid">
         ${APP_LIST.map((app) => {
-          const cls = app.style === 'accent' ? 'macos__icon-glyph--accent' : app.style === 'dark' ? 'macos__icon-glyph--dark' : '';
+          const cls =
+            app.style === 'accent'
+              ? 'macos__icon-glyph--accent'
+              : app.style === 'dark'
+              ? 'macos__icon-glyph--dark'
+              : '';
           return `
             <button type="button" class="lp-item" data-lp-open="${app.id}">
               <span class="macos__icon-glyph ${cls}">${ICONS[app.icon]}</span>
@@ -106,7 +323,8 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     </div>
 
     <div class="macos__ctx" data-ctx>
-      <button type="button" data-ctx-act="note">New Note</button>
+      <button type="button" data-ctx-act="projects">Open Projects</button>
+      <button type="button" data-ctx-act="about">About Sandhya</button>
       <button type="button" data-ctx-act="terminal">Open Terminal</button>
       <button type="button" data-ctx-act="wallpaper">Change Wallpaper</button>
       <button type="button" data-ctx-act="reset">Reset Layout</button>
@@ -115,7 +333,12 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     <div class="macos__dock">
       <button type="button" class="macos__dock-btn" data-toggle-lp title="Launchpad" aria-label="Launchpad">${ICONS.launchpad}</button>
       ${APP_LIST.map((app) => {
-        const cls = app.style === 'accent' ? 'macos__dock-btn--accent' : app.style === 'dark' ? 'macos__dock-btn--dark' : '';
+        const cls =
+          app.style === 'accent'
+            ? 'macos__dock-btn--accent'
+            : app.style === 'dark'
+            ? 'macos__dock-btn--dark'
+            : '';
         return `<button type="button" class="macos__dock-btn ${cls}" data-dock="${app.id}" data-open="${app.id}" title="${app.label}" aria-label="${app.label}">${ICONS[app.icon]}</button>`;
       }).join('')}
     </div>
@@ -158,81 +381,533 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   }
 
   function cycleWallpaper() {
-    wallpaperIdx = (wallpaperIdx + 1) % 3;
+    wallpaperIdx = (wallpaperIdx + 1) % 4;
     root.dataset.wallpaper = String(wallpaperIdx);
   }
 
-  function buildFinder(body) {
+  /* ---------- Dedicated Projects Finder Window ---------- */
+  function buildProjects(body) {
+    body.innerHTML = `<div class="projects-wrap" data-projects-wrap></div>`;
+    mountProjectsGallery(body.querySelector('[data-projects-wrap]'));
+  }
+
+  /* ---------- Dedicated About Sandhya Window (Tabbed Sidebar) ---------- */
+  function buildAbout(body) {
     body.innerHTML = `
       <div class="finder">
         <aside class="finder__side">
-          <div class="finder__side-label">Favorites</div>
-          <button type="button" class="finder__nav-btn is-active" data-fview="flagship">Flagship Systems</button>
-          <button type="button" class="finder__nav-btn" data-fview="all">All Projects</button>
-          <button type="button" class="finder__nav-btn" data-fview="about">About</button>
-          <button type="button" class="finder__nav-btn" data-fview="links">Links</button>
+          <div class="finder__side-label">Sandhya RJ</div>
+          <button type="button" class="finder__nav-btn is-active" data-aview="about">
+            <span class="finder__nav-ico">${ICONS.user}</span><span>About Me</span>
+          </button>
+          <button type="button" class="finder__nav-btn" data-aview="experience">
+            <span class="finder__nav-ico">${ICONS.briefcase}</span><span>Experience</span>
+          </button>
+          <button type="button" class="finder__nav-btn" data-aview="projects">
+            <span class="finder__nav-ico">${ICONS.folder}</span><span>Projects</span>
+          </button>
+          <button type="button" class="finder__nav-btn" data-aview="skills">
+            <span class="finder__nav-ico">${ICONS.layers}</span><span>Tech Stack</span>
+          </button>
+          <button type="button" class="finder__nav-btn" data-aview="education">
+            <span class="finder__nav-ico">${ICONS.cap}</span><span>Education</span>
+          </button>
         </aside>
-        <section class="finder__main" data-fmain></section>
+        <section class="finder__main" data-amain></section>
       </div>
     `;
-    const main = body.querySelector('[data-fmain]');
+    const main = body.querySelector('[data-amain]');
     const render = (view) => {
-      body.querySelectorAll('[data-fview]').forEach((b) => b.classList.toggle('is-active', b.dataset.fview === view));
-      if (view === 'flagship' || view === 'all') {
-        main.innerHTML = `<div class="proj-list">${PROJECTS.map(renderProjectCard).join('')}</div>`;
-      } else if (view === 'about') {
-        main.innerHTML = `
-          <div class="proj-card">
-            <h3>Sandhya RJ</h3>
-            <div class="proj-card__sub">Workstation 01</div>
-            <p>${BIO}</p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-              <a class="os-btn" href="${LINKS.github}" target="_blank" rel="noopener noreferrer">GitHub</a>
-              <a class="os-btn os-btn--ghost" href="${LINKS.linkedin}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-              <a class="os-btn os-btn--ghost" href="mailto:${LINKS.email}">Mail</a>
+      body
+        .querySelectorAll('[data-aview]')
+        .forEach((b) => b.classList.toggle('is-active', b.dataset.aview === view));
+      main.scrollTop = 0;
+      if (view === 'about') main.innerHTML = renderAboutMeHtml();
+      else if (view === 'experience') main.innerHTML = renderExperienceHtml();
+      else if (view === 'projects') mountProjectsGallery(main);
+      else if (view === 'skills') main.innerHTML = renderTechStackHtml();
+      else if (view === 'education') main.innerHTML = renderEducationHtml();
+    };
+    body.querySelectorAll('[data-aview]').forEach((b) => {
+      b.addEventListener('click', () => render(b.dataset.aview));
+    });
+    render('about');
+  }
+
+  /* ---------- Standalone Tech Stack Window ---------- */
+  function buildSkills(body) {
+    body.innerHTML = `<div class="skills-wrap">${renderTechStackHtml()}</div>`;
+  }
+
+  /* ---------- Real Chrome (Multi-Tab + igu=1 Embed + Bookmarks) ---------- */
+  function buildChrome(body) {
+    const HOME_URL = 'https://www.google.com/webhp?igu=1';
+    const bookmarks = [
+      { label: 'GitHub', url: LINKS.github },
+      { label: 'LinkedIn', url: LINKS.linkedin },
+      { label: 'Portfolio Repo', url: LINKS.portfolioRepo },
+      { label: 'Projects', internal: 'projects' },
+      { label: 'Search', url: HOME_URL, display: 'https://www.google.com' },
+    ];
+
+    let tabCounter = 1;
+    let tabs = [
+      {
+        id: tabCounter++,
+        title: 'New Tab',
+        history: ['about:newtab'],
+        histIdx: 0,
+      },
+    ];
+    let activeTabId = tabs[0].id;
+
+    try {
+      const savedUrl = localStorage.getItem('ws01_chrome_url');
+      if (savedUrl && savedUrl !== 'about:newtab') {
+        tabs[0].history = [savedUrl];
+        tabs[0].title = savedUrl.includes('google.com') ? 'Google' : savedUrl.replace(/^https?:\/\//, '').slice(0, 22);
+      }
+    } catch {}
+
+    body.innerHTML = `
+      <div class="chrome">
+        <div class="chrome__tabs" data-ctabs></div>
+        <div class="chrome__toolbar">
+          <div class="chrome__nav">
+            <button type="button" class="chrome__icon-btn" data-cact="back" aria-label="Back">${ICONS.arrowLeft}</button>
+            <button type="button" class="chrome__icon-btn" data-cact="fwd" aria-label="Forward">${ICONS.arrowRight}</button>
+            <button type="button" class="chrome__icon-btn" data-cact="reload" aria-label="Reload">${ICONS.refresh}</button>
+            <button type="button" class="chrome__icon-btn" data-cact="home" aria-label="Home">${ICONS.home}</button>
+          </div>
+          <input type="text" class="chrome__url" data-curl spellcheck="false" autocomplete="off" placeholder="Search Google or type a URL" />
+        </div>
+        <div class="chrome__bookmarks">
+          ${bookmarks
+            .map((bm, i) => `<button type="button" class="chrome__bm" data-cbm="${i}">${escapeHtml(bm.label)}</button>`)
+            .join('')}
+        </div>
+        <div class="chrome__stage" data-cstage></div>
+      </div>
+    `;
+
+    const tabsEl = body.querySelector('[data-ctabs]');
+    const urlInput = body.querySelector('[data-curl]');
+    const stageEl = body.querySelector('[data-cstage]');
+
+    const getActive = () => tabs.find((t) => t.id === activeTabId) || tabs[0];
+
+    const normalizeUrl = (raw) => {
+      const trimmed = raw.trim();
+      if (!trimmed || trimmed === 'about:newtab') return { iframeUrl: 'about:newtab', display: '' };
+      if (/^https?:\/\//i.test(trimmed)) {
+        const lower = trimmed.toLowerCase();
+        if (lower.includes('google.com') && !lower.includes('igu=1')) {
+          return { iframeUrl: HOME_URL, display: 'https://www.google.com' };
+        }
+        return { iframeUrl: trimmed, display: trimmed };
+      }
+      if (trimmed.includes('.') && !trimmed.includes(' ')) {
+        const full = `https://${trimmed}`;
+        if (full.toLowerCase().includes('google.com')) {
+          return { iframeUrl: HOME_URL, display: 'https://www.google.com' };
+        }
+        return { iframeUrl: full, display: full };
+      }
+      const q = encodeURIComponent(trimmed);
+      return {
+        iframeUrl: `https://en.wikipedia.org/w/index.php?search=${q}`,
+        display: `https://en.wikipedia.org/w/index.php?search=${q}`,
+      };
+    };
+
+    const renderTabs = () => {
+      tabsEl.innerHTML =
+        tabs
+          .map(
+            (t) => `
+            <div class="chrome__tab ${t.id === activeTabId ? 'is-active' : ''}" data-ctab="${t.id}">
+              <span class="chrome__tab-title">${escapeHtml(t.title)}</span>
+              ${tabs.length > 1 ? `<button type="button" class="chrome__tab-close" data-cclose="${t.id}" aria-label="Close tab">${ICONS.close}</button>` : ''}
+            </div>
+          `
+          )
+          .join('') + `<button type="button" class="chrome__newtab" data-cnew aria-label="New Tab">${ICONS.plus}</button>`;
+
+      tabsEl.querySelectorAll('[data-ctab]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('[data-cclose]')) return;
+          activeTabId = Number(el.dataset.ctab);
+          renderView();
+        });
+      });
+      tabsEl.querySelectorAll('[data-cclose]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = Number(btn.dataset.cclose);
+          tabs = tabs.filter((t) => t.id !== id);
+          if (activeTabId === id) activeTabId = tabs[tabs.length - 1].id;
+          renderView();
+        });
+      });
+      tabsEl.querySelector('[data-cnew]')?.addEventListener('click', () => {
+        const nt = { id: tabCounter++, title: 'New Tab', history: ['about:newtab'], histIdx: 0 };
+        tabs.push(nt);
+        activeTabId = nt.id;
+        renderView();
+      });
+    };
+
+    const renderView = () => {
+      const tab = getActive();
+      const current = tab.history[tab.histIdx];
+      renderTabs();
+      urlInput.value = current === 'about:newtab' ? '' : current === HOME_URL ? 'https://www.google.com' : current;
+
+      if (current === 'about:newtab') {
+        stageEl.innerHTML = `
+          <div class="chrome__start">
+            <h2>Sandhya RJ</h2>
+            <p class="chrome__start-sub">Quick links and embeddable web search</p>
+            <form class="chrome__start-search" data-cstart-form>
+              <input type="text" placeholder="Search Wikipedia or enter a URL" data-cstart-input />
+              <button type="submit" class="os-btn os-btn--sm">Go</button>
+            </form>
+            <div class="chrome__start-grid">
+              <button type="button" class="chrome__tile" data-tile-url="${LINKS.github}">
+                <strong>GitHub</strong><span>github.com/sandhya-rj</span>
+              </button>
+              <button type="button" class="chrome__tile" data-tile-url="${LINKS.linkedin}">
+                <strong>LinkedIn</strong><span>in/sandhya-rj</span>
+              </button>
+              <button type="button" class="chrome__tile" data-tile-url="${LINKS.portfolioRepo}">
+                <strong>Portfolio Repo</strong><span>Sandhya-RJ-Portfolio</span>
+              </button>
+              <button type="button" class="chrome__tile" data-tile-open="projects">
+                <strong>Projects</strong><span>4 flagship builds</span>
+              </button>
             </div>
           </div>
         `;
-      } else {
-        main.innerHTML = `
-          <div class="proj-list">
-            <div class="proj-card"><h3>GitHub</h3><p><a href="${LINKS.github}" target="_blank" rel="noopener noreferrer" style="color:#164f9d;font-weight:600;">${LINKS.github}</a></p></div>
-            <div class="proj-card"><h3>LinkedIn</h3><p><a href="${LINKS.linkedin}" target="_blank" rel="noopener noreferrer" style="color:#164f9d;font-weight:600;">${LINKS.linkedin}</a></p></div>
-            <div class="proj-card"><h3>Email</h3><p><a href="mailto:${LINKS.email}" style="color:#164f9d;font-weight:600;">${LINKS.email}</a></p></div>
+        stageEl.querySelector('[data-cstart-form]').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = stageEl.querySelector('[data-cstart-input]').value;
+          navigate(val);
+        });
+        stageEl.querySelectorAll('[data-tile-url]').forEach((b) => {
+          b.addEventListener('click', () => navigate(b.dataset.tileUrl));
+        });
+        stageEl.querySelectorAll('[data-tile-open]').forEach((b) => {
+          b.addEventListener('click', () => openApp(b.dataset.tileOpen));
+        });
+        return;
+      }
+
+      if (isBlockedFrameUrl(current)) {
+        const label = current.includes('linkedin.com')
+          ? 'LinkedIn'
+          : current.includes('Sandhya-RJ-Portfolio')
+          ? 'Sandhya-RJ-Portfolio'
+          : 'GitHub';
+        stageEl.innerHTML = `
+          <div class="chrome__fallback">
+            <div class="chrome__fallback-card">
+              <h3>${escapeHtml(label)}</h3>
+              <p>This domain restricts embedded frames via browser security headers (X-Frame-Options). Open it directly in a new tab:</p>
+              <div class="chrome__fallback-url">${escapeHtml(current)}</div>
+              <a class="os-btn" href="${escapeHtml(current)}" target="_blank" rel="noopener noreferrer">
+                <span>Open in New Tab</span>
+              </a>
+            </div>
           </div>
         `;
+        return;
       }
+
+      stageEl.innerHTML = `<iframe class="chrome__iframe" src="${escapeHtml(current)}" title="Chrome Browser" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>`;
     };
-    body.querySelectorAll('[data-fview]').forEach((b) => b.addEventListener('click', () => render(b.dataset.fview)));
-    render('flagship');
+
+    const navigate = (raw) => {
+      const { iframeUrl, display } = normalizeUrl(raw);
+      const tab = getActive();
+      tab.history = tab.history.slice(0, tab.histIdx + 1);
+      tab.history.push(iframeUrl);
+      tab.histIdx = tab.history.length - 1;
+      tab.title =
+        iframeUrl === 'about:newtab'
+          ? 'New Tab'
+          : iframeUrl === HOME_URL
+          ? 'Google'
+          : display.replace(/^https?:\/\//, '').slice(0, 22);
+      try {
+        localStorage.setItem('ws01_chrome_url', iframeUrl);
+      } catch {}
+      renderView();
+    };
+
+    urlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        navigate(urlInput.value);
+        urlInput.blur();
+      }
+    });
+
+    body.querySelectorAll('[data-cact]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.cact;
+        const tab = getActive();
+        if (act === 'back' && tab.histIdx > 0) {
+          tab.histIdx--;
+          renderView();
+        } else if (act === 'fwd' && tab.histIdx < tab.history.length - 1) {
+          tab.histIdx++;
+          renderView();
+        } else if (act === 'reload') {
+          renderView();
+        } else if (act === 'home') {
+          navigate(HOME_URL);
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-cbm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bm = bookmarks[Number(btn.dataset.cbm)];
+        if (bm.internal) openApp(bm.internal);
+        else navigate(bm.url);
+      });
+    });
+
+    renderView();
   }
 
+  /* ---------- Real VS Code (Local Spec Explorer + Live github1s Toggle) ---------- */
   function buildCode(body) {
     const files = [
       ...PROJECTS.map((p) => ({
         name: p.file,
-        content: `# ${p.title}\n## ${p.subtitle}\n\n${p.description}\n\nStack:\n${p.tags.map((t) => `- ${t}`).join('\n')}\n`,
+        content: `# ${p.order}. ${p.title}\n## ${p.subtitle}\n\n${p.detailParagraphs.join('\n\n')}\n\n> ${p.principle}\n\nMain Stack: ${p.stack}\n`,
       })),
-      { name: 'about.md', content: `# Sandhya RJ\n\n${BIO}\n` },
+      { name: 'about.md', content: ABOUT_MARKDOWN },
+      { name: 'experience.md', content: EXPERIENCE_MARKDOWN },
       { name: 'stack.json', content: STACK_JSON },
     ];
+
+    let mode = 'local';
+    let activeFile = 0;
+
     body.innerHTML = `
-      <div class="vscode">
-        <div class="vscode__tree">
-          ${files.map((f, i) => `<button type="button" class="vscode__file ${i === 0 ? 'is-active' : ''}" data-file="${i}">${f.name}</button>`).join('')}
+      <div class="vscode-shell">
+        <div class="vscode-top">
+          <div class="vscode-mode-tabs">
+            <button type="button" class="vscode-mode-btn is-active" data-vmode="local">Local Explorer</button>
+            <button type="button" class="vscode-mode-btn" data-vmode="live">Live github1s</button>
+          </div>
+          <a class="vscode-ext" href="${LINKS.portfolioRepo}" target="_blank" rel="noopener noreferrer">
+            <span>Open Repo</span>
+          </a>
         </div>
-        <pre class="vscode__editor" data-editor></pre>
+        <div class="vscode-stage" data-vstage></div>
       </div>
     `;
-    const ed = body.querySelector('[data-editor]');
-    const show = (idx) => {
-      body.querySelectorAll('[data-file]').forEach((b, i) => b.classList.toggle('is-active', i === idx));
-      ed.textContent = files[idx].content;
+
+    const stage = body.querySelector('[data-vstage]');
+
+    const render = () => {
+      body
+        .querySelectorAll('[data-vmode]')
+        .forEach((b) => b.classList.toggle('is-active', b.dataset.vmode === mode));
+      if (mode === 'live') {
+        stage.innerHTML = `
+          <div class="vscode-live">
+            <div class="vscode-live__note">
+              <span>Loading ${escapeHtml(LINKS.portfolioVsCode)}</span>
+              <button type="button" class="os-btn os-btn--sm" data-vback-local>Switch to Local</button>
+            </div>
+            <iframe class="vscode-iframe" src="${LINKS.portfolioVsCode}" title="VS Code github1s"></iframe>
+          </div>
+        `;
+        stage.querySelector('[data-vback-local]').addEventListener('click', () => {
+          mode = 'local';
+          render();
+        });
+        return;
+      }
+
+      stage.innerHTML = `
+        <div class="vscode">
+          <div class="vscode__tree">
+            <div class="vscode__tree-label">PORTFOLIO</div>
+            ${files
+              .map(
+                (f, i) =>
+                  `<button type="button" class="vscode__file ${i === activeFile ? 'is-active' : ''}" data-file="${i}">${f.name}</button>`
+              )
+              .join('')}
+          </div>
+          <pre class="vscode__editor" data-editor></pre>
+        </div>
+      `;
+      const ed = stage.querySelector('[data-editor]');
+      const showFile = (idx) => {
+        activeFile = idx;
+        stage.querySelectorAll('[data-file]').forEach((b, i) => b.classList.toggle('is-active', i === idx));
+        ed.textContent = files[idx].content;
+      };
+      stage.querySelectorAll('[data-file]').forEach((b) => {
+        b.addEventListener('click', () => showFile(Number(b.dataset.file)));
+      });
+      showFile(activeFile);
     };
-    body.querySelectorAll('[data-file]').forEach((b) => b.addEventListener('click', () => show(Number(b.dataset.file))));
-    show(0);
+
+    body.querySelectorAll('[data-vmode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        mode = b.dataset.vmode;
+        render();
+      });
+    });
+
+    render();
   }
 
+  /* ---------- Real Spotify (Official Embed + Graceful Offline Fallback) ---------- */
+  function buildSpotify(body, win) {
+    let mode = 'embed';
+    let playing = false;
+    let progress = 24;
+    let timer = 0;
+    let audioCtx = null;
+    let osc = null;
+    let gain = null;
+    const tracks = [
+      { title: 'Glacial Glass', artist: 'Workstation Focus', dur: 196, freq: 220 },
+      { title: 'Late Tab Drift', artist: 'Deep Build Sessions', dur: 214, freq: 196 },
+      { title: 'Arctic Morning', artist: 'Minimal Sine Series', dur: 172, freq: 246.94 },
+    ];
+    let idx = 0;
+
+    const stopAudio = () => {
+      try {
+        osc?.stop();
+      } catch {}
+      osc = null;
+      gain = null;
+    };
+
+    const startAudio = () => {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        stopAudio();
+        osc = audioCtx.createOscillator();
+        gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = tracks[idx].freq;
+        gain.gain.value = 0.015;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+      } catch {}
+    };
+
+    body.innerHTML = `
+      <div class="spotify-app">
+        <div class="spotify-top">
+          <span class="spotify-brand">${ICONS.spotify}<span>Spotify</span></span>
+          <button type="button" class="spotify-toggle" data-sp-mode>Offline Player</button>
+        </div>
+        <div class="spotify-stage" data-sp-stage></div>
+      </div>
+    `;
+
+    const modeBtn = body.querySelector('[data-sp-mode]');
+    const stage = body.querySelector('[data-sp-stage]');
+
+    const render = () => {
+      if (mode === 'embed') {
+        clearInterval(timer);
+        stopAudio();
+        playing = false;
+        modeBtn.textContent = 'Offline Player';
+        stage.innerHTML = `
+          <iframe
+            class="spotify-iframe"
+            src="${LINKS.spotifyEmbed}"
+            title="Spotify Focus Playlist"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy">
+          </iframe>
+          <div class="spotify-foot">
+            <span>Muted until Play is pressed.</span>
+            <a href="${LINKS.spotifyUrl}" target="_blank" rel="noopener noreferrer">Open in Spotify</a>
+          </div>
+        `;
+      } else {
+        modeBtn.textContent = 'Spotify Embed';
+        const tr = tracks[idx];
+        stage.innerHTML = `
+          <div class="music-app">
+            <div class="music-art"><span>${ICONS.spotify}</span></div>
+            <div class="music-meta">
+              <div class="music-title">${escapeHtml(tr.title)}</div>
+              <div class="music-artist">${escapeHtml(tr.artist)}</div>
+            </div>
+            <div class="music-bar"><div class="music-bar__fill" style="width:${Math.min(100, (progress / tr.dur) * 100)}%"></div></div>
+            <div class="music-ctrls">
+              <button type="button" class="music-btn" data-mp="prev" aria-label="Previous">${ICONS.arrowLeft}</button>
+              <button type="button" class="music-btn music-btn--main" data-mp="toggle" aria-label="Play or Pause">${playing ? ICONS.pause : ICONS.play}</button>
+              <button type="button" class="music-btn" data-mp="next" aria-label="Next">${ICONS.arrowRight}</button>
+            </div>
+            <div class="music-note">Offline ambient fallback. Muted until Play is pressed.</div>
+          </div>
+        `;
+        stage.querySelectorAll('[data-mp]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const act = b.dataset.mp;
+            if (act === 'toggle') {
+              playing = !playing;
+              if (playing) {
+                startAudio();
+                timer = setInterval(() => {
+                  progress = (progress + 1) % tracks[idx].dur;
+                  const fill = stage.querySelector('.music-bar__fill');
+                  if (fill) fill.style.width = `${Math.min(100, (progress / tracks[idx].dur) * 100)}%`;
+                }, 1000);
+              } else {
+                clearInterval(timer);
+                stopAudio();
+              }
+            } else if (act === 'next') {
+              idx = (idx + 1) % tracks.length;
+              progress = 0;
+              if (playing) startAudio();
+            } else if (act === 'prev') {
+              idx = (idx - 1 + tracks.length) % tracks.length;
+              progress = 0;
+              if (playing) startAudio();
+            }
+            render();
+          });
+        });
+      }
+    };
+
+    modeBtn.addEventListener('click', () => {
+      mode = mode === 'embed' ? 'offline' : 'embed';
+      render();
+    });
+
+    win.__cleanup = () => {
+      clearInterval(timer);
+      stopAudio();
+      try {
+        audioCtx?.close();
+      } catch {}
+    };
+
+    render();
+  }
+
+  /* ---------- Terminal (zsh) ---------- */
   function buildTerminal(body, win) {
     body.innerHTML = `
       <div class="term">
@@ -258,21 +933,43 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       const lc = cmd.toLowerCase();
       if (!lc) return;
       if (lc === 'help') {
-        println('Commands: help, whoami, ls, projects, cat <tangled|dictlo|litmus|rover|bidbase>, contact, github, linkedin, email, clear, date, neofetch');
+        println(
+          'Commands: help, whoami, ls, projects, cat <litmus|tangled|dictlo|rover|about|experience>, experience, skills, about, contact, github, linkedin, email, neofetch, date, clear, open <app>'
+        );
       } else if (lc === 'whoami') {
-        println('sandhya-rj — Workstation 01');
+        println('sandhya-rj — Software Engineer Intern at SNS Square');
       } else if (lc === 'ls') {
-        println('tangled.md  dictlo.md  litmus.md  rover.md  bid-base.md  about.md  stack.json');
+        println('litmus.md  tangled.md  dictlo.md  rover.md  about.md  experience.md  stack.json');
       } else if (lc === 'projects') {
-        PROJECTS.forEach((p, i) => println(`0${i + 1}. ${p.title} — ${p.subtitle}`));
+        PROJECTS.forEach((p) => println(`${p.order}. ${p.title} — ${p.subtitle}`));
+      } else if (lc === 'experience') {
+        println(`\n${EXPERIENCE.role} (${EXPERIENCE.dates})\n\n${EXPERIENCE.paragraphs.join('\n\n')}\n`);
+      } else if (lc === 'skills') {
+        println('');
+        TECH_STACK.forEach((g) => {
+          println(`${g.category}: ${g.items.map((i) => i.name).join(', ')}`);
+        });
+        println('');
+      } else if (lc === 'about') {
+        println(`\n${ABOUT_PARAGRAPHS.map((p) => p.replace(/\*\*/g, '')).join('\n\n')}\n`);
       } else if (lc.startsWith('cat ')) {
-        const key = lc.slice(4).replace(/\.md$/, '').replace('-', '');
+        const key = lc.slice(4).replace(/\.md$/, '').trim();
         const p = PROJECTS.find((x) => x.id === key);
-        if (p) println(`\n${p.title}\n${p.subtitle}\n\n${p.description}\n`);
-        else if (key === 'about') println(`\n${BIO}\n`);
-        else println(`cat: ${lc.slice(4)}: No such file`);
+        if (p) {
+          println(
+            `\n${p.order}. ${p.title}\n${p.subtitle}\n\n${p.detailParagraphs.join('\n\n')}\n\n${p.principle}\n\nMain Stack: ${p.stack}\n`
+          );
+        } else if (key === 'about') {
+          println(`\n${ABOUT_PARAGRAPHS.map((x) => x.replace(/\*\*/g, '')).join('\n\n')}\n`);
+        } else if (key === 'experience') {
+          println(`\n${EXPERIENCE.role} (${EXPERIENCE.dates})\n\n${EXPERIENCE.paragraphs.join('\n\n')}\n`);
+        } else if (key === 'stack' || key === 'stack.json') {
+          println(STACK_JSON);
+        } else {
+          println(`cat: ${lc.slice(4)}: No such file`);
+        }
       } else if (lc === 'contact') {
-        println(`GitHub:   ${LINKS.github}\nLinkedIn: ${LINKS.linkedin}\nEmail:    ${LINKS.email}`);
+        println(`GitHub:   ${LINKS.github}\nLinkedIn: ${LINKS.linkedin}\nEmail:    ${LINKS.email}\nRoblox:   ${LINKS.roblox}`);
       } else if (lc === 'github') {
         println(LINKS.github);
       } else if (lc === 'linkedin') {
@@ -282,7 +979,20 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       } else if (lc === 'date') {
         println(new Date().toString());
       } else if (lc === 'neofetch') {
-        println('sandhya@workstation-01\n----------------------\nOS: Ice-Blue macOS (WebGL + CSS3D)\nHost: 24-inch Ice-Blue iMac\nProjects: 5 Flagship Systems\nShell: zsh\nContact: sandhyarj777@gmail.com');
+        println(
+          `sandhya@workstation-01\n----------------------\nOS: Ice-Blue macOS\nRole: ${EXPERIENCE.role}\nEducation: ${EDUCATION.status} ${EDUCATION.degree}\nProjects: 01. LITMUS  02. TANGLED  03. DICTLO  04. ROVER\nShell: zsh\nContact: ${LINKS.email}`
+        );
+      } else if (lc.startsWith('open ')) {
+        const target = lc.slice(5).trim();
+        if (WIN_SPECS[target]) {
+          openApp(target);
+          println(`Opening ${target}...`);
+        } else {
+          println(`open: unknown app '${target}'`);
+        }
+      } else if (WIN_SPECS[lc]) {
+        openApp(lc);
+        println(`Opening ${lc}...`);
       } else if (lc === 'clear') {
         out.textContent = '';
       } else {
@@ -290,7 +1000,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       }
     };
 
-    println("Last login: today on ttys001 — type 'help' or 'projects'.");
+    println("Last login: today on ttys001 — type 'help', 'projects', or 'skills'.");
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       runCmd(input.value);
@@ -299,40 +1009,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     win.__runCmd = runCmd;
   }
 
-  function buildSafari(body) {
-    const tabs = [
-      { id: 'gh', label: 'GitHub', url: LINKS.github, title: 'GitHub — sandhya-rj', text: 'Source repositories, local AI prototypes, WebGL experiments, and systems engineering builds.', href: LINKS.github },
-      { id: 'li', label: 'LinkedIn', url: LINKS.linkedin, title: 'LinkedIn — Sandhya RJ', text: 'Professional profile, engineering background, and direct messaging.', href: LINKS.linkedin },
-      { id: 'idx', label: 'Projects Index', url: 'https://sandhya.local/projects', title: 'Flagship Systems', text: PROJECTS.map((p) => `${p.title}: ${p.subtitle}`).join(' · '), href: null },
-      { id: 'notes', label: 'Engineering Notes', url: 'https://sandhya.local/notes', title: 'Engineering Notes', text: BIO, href: null },
-    ];
-    body.innerHTML = `
-      <div class="safari">
-        <div class="safari__bar"><div class="safari__url" data-url></div></div>
-        <div class="safari__tabs">
-          ${tabs.map((t, i) => `<button type="button" class="safari__tab ${i === 0 ? 'is-active' : ''}" data-stab="${i}">${t.label}</button>`).join('')}
-        </div>
-        <div class="safari__view" data-sview></div>
-      </div>
-    `;
-    const urlEl = body.querySelector('[data-url]');
-    const viewEl = body.querySelector('[data-sview]');
-    const show = (i) => {
-      const t = tabs[i];
-      body.querySelectorAll('[data-stab]').forEach((b, j) => b.classList.toggle('is-active', j === i));
-      urlEl.textContent = t.url;
-      viewEl.innerHTML = `
-        <div class="proj-card">
-          <h3>${t.title}</h3>
-          <p>${t.text}</p>
-          ${t.href ? `<a class="os-btn" href="${t.href}" target="_blank" rel="noopener noreferrer">Open External Profile</a>` : ''}
-        </div>
-      `;
-    };
-    body.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => show(Number(b.dataset.stab))));
-    show(0);
-  }
-
+  /* ---------- Calculator ---------- */
   function buildCalculator(body) {
     body.innerHTML = `
       <div class="calc">
@@ -364,14 +1041,16 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     let expr = '0';
     const press = (k) => {
       if (k === 'C') expr = '0';
-      else if (k === '±') expr = expr.startsWith('-') ? expr.slice(1) : (expr === '0' ? '0' : `-${expr}`);
+      else if (k === '±') expr = expr.startsWith('-') ? expr.slice(1) : expr === '0' ? '0' : `-${expr}`;
       else if (k === '%') expr = String(parseFloat(expr || '0') / 100);
       else if (k === '=') {
         try {
           const safe = expr.replace(/[^0-9+\-*/.()]/g, '');
           const res = Function(`"use strict";return (${safe || 0})`)();
           expr = Number.isFinite(res) ? String(Number(res.toFixed(6))) : 'Error';
-        } catch { expr = 'Error'; }
+        } catch {
+          expr = 'Error';
+        }
       } else {
         expr = expr === '0' || expr === 'Error' ? k : expr + k;
       }
@@ -380,37 +1059,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     body.querySelectorAll('[data-ck]').forEach((b) => b.addEventListener('click', () => press(b.dataset.ck)));
   }
 
-  function buildNotes(body) {
-    const savedKey = 'ws01_scratchpad';
-    body.innerHTML = `
-      <div class="notes">
-        <div class="notes__side">
-          <button type="button" class="notes__item is-active" data-nt="about">About.md</button>
-          <button type="button" class="notes__item" data-nt="pad">Scratchpad</button>
-        </div>
-        <div class="notes__editor" data-nedit></div>
-      </div>
-    `;
-    const edit = body.querySelector('[data-nedit]');
-    const show = (tab) => {
-      body.querySelectorAll('[data-nt]').forEach((b) => b.classList.toggle('is-active', b.dataset.nt === tab));
-      if (tab === 'about') {
-        edit.innerHTML = `
-          <h3 style="margin:0;color:#0b2447;">Sandhya RJ</h3>
-          <p style="margin:0;font-size:13.5px;line-height:1.6;color:#2e486a;">${BIO}</p>
-        `;
-      } else {
-        const val = (() => { try { return localStorage.getItem(savedKey) || ''; } catch { return ''; } })();
-        edit.innerHTML = `<textarea class="notes__area" placeholder="Write a quick note (saved locally)..." data-pad></textarea>`;
-        const ta = edit.querySelector('[data-pad]');
-        ta.value = val;
-        ta.addEventListener('input', () => { try { localStorage.setItem(savedKey, ta.value); } catch {} });
-      }
-    };
-    body.querySelectorAll('[data-nt]').forEach((b) => b.addEventListener('click', () => show(b.dataset.nt)));
-    show('about');
-  }
-
+  /* ---------- Messages (Connect) ---------- */
   function buildMessages(body) {
     body.innerHTML = `
       <div class="msg-app">
@@ -420,9 +1069,8 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
           <div class="msg-app__time">Today</div>
         </div>
         <div class="msg-app__body" data-mthread>
-          <div class="msg-b msg-b--in">Hello there.</div>
-          <div class="msg-b msg-b--in">Send a note below along with your email, or reach out directly via GitHub, LinkedIn, or Mail.</div>
-          <div class="msg-b msg-b--in">Direct links are pinned in the header and below.</div>
+          <div class="msg-b msg-b--in">hey, i'm sandhya.</div>
+          <div class="msg-b msg-b--in">Send a note below or reach out via GitHub, LinkedIn, or Mail. For Roblox, find me at ${LINKS.roblox}.</div>
         </div>
         <div class="msg-app__links">
           <a class="msg-pill" href="${LINKS.github}" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -442,9 +1090,13 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     const copyBtn = body.querySelector('[data-mcopy]');
 
     copyBtn.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(LINKS.email); } catch {}
+      try {
+        await navigator.clipboard.writeText(LINKS.email);
+      } catch {}
       copyBtn.textContent = 'Copied';
-      setTimeout(() => { copyBtn.textContent = LINKS.email; }, 1800);
+      setTimeout(() => {
+        copyBtn.textContent = LINKS.email;
+      }, 1800);
     });
 
     form.addEventListener('submit', (e) => {
@@ -467,108 +1119,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     });
   }
 
-  function buildMusic(body, win) {
-    const tracks = [
-      { title: 'Glacial Glass', artist: 'Workstation Ambient', dur: 184, freq: 220 },
-      { title: 'Late Tab Drift', artist: 'Local Focus Sessions', dur: 212, freq: 196 },
-      { title: 'Arctic Morning', artist: 'Minimal Sine Series', dur: 168, freq: 246.94 },
-    ];
-    let idx = 0;
-    let playing = false;
-    let progress = 22;
-    let timer = 0;
-    let audioCtx = null;
-    let osc = null;
-    let gain = null;
-
-    body.innerHTML = `
-      <div class="music-app">
-        <div class="music-art"><span>${ICONS.music}</span></div>
-        <div class="music-meta">
-          <div class="music-title" data-mt></div>
-          <div class="music-artist" data-ma></div>
-        </div>
-        <div class="music-bar"><div class="music-bar__fill" data-mf></div></div>
-        <div class="music-ctrls">
-          <button type="button" class="music-btn" data-mp="prev" aria-label="Previous">${ICONS.prev}</button>
-          <button type="button" class="music-btn music-btn--main" data-mp="toggle" aria-label="Play or Pause">${ICONS.play}</button>
-          <button type="button" class="music-btn" data-mp="next" aria-label="Next">${ICONS.next}</button>
-        </div>
-        <div class="music-note">Audio muted until Play is pressed.</div>
-      </div>
-    `;
-
-    const titleEl = body.querySelector('[data-mt]');
-    const artistEl = body.querySelector('[data-ma]');
-    const fillEl = body.querySelector('[data-mf]');
-    const toggleBtn = body.querySelector('[data-mp="toggle"]');
-
-    const stopAudio = () => {
-      try { osc?.stop(); } catch {}
-      osc = null;
-      gain = null;
-    };
-
-    const startAudio = () => {
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        stopAudio();
-        osc = audioCtx.createOscillator();
-        gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = tracks[idx].freq;
-        gain.gain.value = 0.015;
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-      } catch {}
-    };
-
-    const render = () => {
-      const tr = tracks[idx];
-      titleEl.textContent = tr.title;
-      artistEl.textContent = tr.artist;
-      fillEl.style.width = `${Math.min(100, (progress / tr.dur) * 100)}%`;
-      toggleBtn.innerHTML = playing ? ICONS.pause : ICONS.play;
-    };
-
-    body.querySelectorAll('[data-mp]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const act = btn.dataset.mp;
-        if (act === 'toggle') {
-          playing = !playing;
-          if (playing) {
-            startAudio();
-            timer = setInterval(() => {
-              progress = (progress + 1) % tracks[idx].dur;
-              render();
-            }, 1000);
-          } else {
-            clearInterval(timer);
-            stopAudio();
-          }
-        } else if (act === 'next') {
-          idx = (idx + 1) % tracks.length;
-          progress = 0;
-          if (playing) startAudio();
-        } else if (act === 'prev') {
-          idx = (idx - 1 + tracks.length) % tracks.length;
-          progress = 0;
-          if (playing) startAudio();
-        }
-        render();
-      });
-    });
-
-    win.__cleanup = () => {
-      clearInterval(timer);
-      stopAudio();
-      try { audioCtx?.close(); } catch {}
-    };
-    render();
-  }
-
+  /* ---------- Settings ---------- */
   function buildSettings(body) {
     const walls = [
       { id: '0', name: 'Ice Studio' },
@@ -581,7 +1132,12 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         <div class="settings-sec">
           <h3>Appearance &amp; Wallpaper</h3>
           <div class="settings-walls">
-            ${walls.map((w) => `<button type="button" class="wp-tile wp-tile--${w.id}" data-wp="${w.id}"><span>${w.name}</span></button>`).join('')}
+            ${walls
+              .map(
+                (w) =>
+                  `<button type="button" class="wp-tile wp-tile--${w.id}" data-wp="${w.id}"><span>${w.name}</span></button>`
+              )
+              .join('')}
           </div>
         </div>
         <div class="settings-sec">
@@ -594,10 +1150,10 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         <div class="settings-sec">
           <h3>About This Workstation</h3>
           <div class="settings-specs">
-            <div><span>Model</span><span>Workstation 01 (24-inch Ice-Blue)</span></div>
             <div><span>Owner</span><span>Sandhya RJ</span></div>
-            <div><span>Graphics</span><span>WebGL + CSS3D Hybrid</span></div>
-            <div><span>Status</span><span>Local-First Portfolio OS</span></div>
+            <div><span>Role</span><span>${escapeHtml(EXPERIENCE.role)}</span></div>
+            <div><span>Education</span><span>${escapeHtml(EDUCATION.institution)}</span></div>
+            <div><span>Roblox</span><span>${LINKS.roblox}</span></div>
           </div>
         </div>
       </div>
@@ -610,6 +1166,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     body.querySelectorAll('[data-wp]').forEach((btn) => {
       btn.addEventListener('click', () => {
         root.dataset.wallpaper = btn.dataset.wp;
+        wallpaperIdx = Number(btn.dataset.wp);
         syncWp();
       });
     });
@@ -619,15 +1176,17 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     syncWp();
   }
 
+  /* ---------- Trash ---------- */
   function buildTrash(body) {
     body.innerHTML = `
-      <div style="padding:20px;font-size:13px;color:#365073;">
-        <div class="proj-card"><h3>unused_boilerplates/</h3><p>Archived starter templates.</p></div>
-        <div class="proj-card" style="margin-top:10px;"><h3>abandoned_tabs.txt</h3><p>47 tabs that turned into shipped prototypes.</p></div>
+      <div style="padding:20px;font-size:13px;color:#365073;display:grid;gap:10px;">
+        <div class="trash-item"><strong>unused_boilerplates/</strong><p>Archived starter templates.</p></div>
+        <div class="trash-item"><strong>abandoned_tabs.txt</strong><p>47 tabs that turned into shipped systems.</p></div>
       </div>
     `;
   }
 
+  /* ---------- Window Manager ---------- */
   function openApp(id) {
     const spec = WIN_SPECS[id];
     if (!spec) return null;
@@ -662,15 +1221,16 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     `;
 
     const body = win.querySelector('[data-body]');
-    if (id === 'finder') buildFinder(body);
+    if (id === 'projects') buildProjects(body);
+    else if (id === 'about') buildAbout(body);
+    else if (id === 'skills') buildSkills(body);
+    else if (id === 'chrome') buildChrome(body);
     else if (id === 'code') buildCode(body);
+    else if (id === 'spotify') buildSpotify(body, win);
     else if (id === 'terminal') buildTerminal(body, win);
-    else if (id === 'safari') buildSafari(body);
     else if (id === 'calculator') buildCalculator(body);
-    else if (id === 'music') buildMusic(body, win);
-    else if (id === 'settings') buildSettings(body);
-    else if (id === 'notes') buildNotes(body);
     else if (id === 'messages') buildMessages(body);
+    else if (id === 'settings') buildSettings(body);
     else if (id === 'trash') buildTrash(body);
 
     win.addEventListener('pointerdown', () => focusWin(id, win));
@@ -694,7 +1254,8 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     bar.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button') || win.classList.contains('is-max')) return;
       focusWin(id, win);
-      const sx = e.clientX, sy = e.clientY;
+      const sx = e.clientX;
+      const sy = e.clientY;
       const ol = parseFloat(win.style.left) || 0;
       const ot = parseFloat(win.style.top) || 0;
       const move = (ev) => {
@@ -711,7 +1272,6 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       window.addEventListener('pointerup', up);
     });
 
-    // Crisp macOS spring scale-in on launch
     win.classList.add('is-opening');
     winLayer.appendChild(win);
     windows.set(id, win);
@@ -730,7 +1290,6 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     syncDockDots();
   }
 
-  // Event bindings: single-click Dock/Launchpad/Menu, double-click Desktop icons
   root.addEventListener('pointerdown', () => onScreenInteract?.());
 
   root.querySelectorAll('[data-open]').forEach((el) => {
@@ -777,10 +1336,14 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
 
   root.querySelector('[data-cc-copy]').addEventListener('click', async (e) => {
     e.stopPropagation();
-    try { await navigator.clipboard.writeText(LINKS.email); } catch {}
+    try {
+      await navigator.clipboard.writeText(LINKS.email);
+    } catch {}
     const lbl = root.querySelector('[data-cc-copy-lbl]');
     lbl.textContent = 'Copied';
-    setTimeout(() => { lbl.textContent = LINKS.email; }, 1600);
+    setTimeout(() => {
+      lbl.textContent = LINKS.email;
+    }, 1600);
   });
 
   root.querySelector('[data-wp-next]').addEventListener('click', (e) => {
@@ -793,12 +1356,11 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     onSwitchToDesk?.();
   });
 
-  // Right-click desktop context menu
   root.addEventListener('contextmenu', (e) => {
     if (e.target.closest('.macos__win')) return;
     e.preventDefault();
     ctxEl.style.left = `${Math.min(root.clientWidth - 196, e.offsetX)}px`;
-    ctxEl.style.top = `${Math.min(root.clientHeight - 140, e.offsetY)}px`;
+    ctxEl.style.top = `${Math.min(root.clientHeight - 160, e.offsetY)}px`;
     ctxEl.classList.add('is-open');
   });
 
@@ -807,7 +1369,8 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       e.stopPropagation();
       const act = btn.dataset.ctxAct;
       ctxEl.classList.remove('is-open');
-      if (act === 'note') openApp('notes');
+      if (act === 'projects') openApp('projects');
+      else if (act === 'about') openApp('about');
       else if (act === 'terminal') openApp('terminal');
       else if (act === 'wallpaper') cycleWallpaper();
       else if (act === 'reset') closeAll();
@@ -819,7 +1382,6 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     if (!e.target.closest('[data-cc]') && !e.target.closest('[data-toggle-cc]')) ccEl.classList.remove('is-open');
   });
 
-  // Clean desktop on boot: ZERO windows open by default!
   return {
     element: root,
     openApp,
@@ -833,6 +1395,8 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       deskReturnBtn.style.display = mobile ? 'inline-flex' : 'none';
     },
     getOpenApps: () => [...windows.keys()],
-    dispose() { clearInterval(clockId); },
+    dispose() {
+      clearInterval(clockId);
+    },
   };
 }
