@@ -4,57 +4,42 @@ import {
   BG_VERT,
   FLUID_FRAG,
   HEIGHT_FRAG,
+  BLUR_FRAG,
   SURFACE_FRAG,
   COMPOSITE_FRAG,
   createPingPongTargets,
 } from './satinFluid.js';
 
 /**
- * Exact 4-pass WebGL2 ping-pong FBO fluid + satin background simulation.
- *   Pass 1: Fluid advection, triangle-area divergence/pressure & segment brush (RGBA16F, REPEAT, res * 0.5)
- *   Pass 2: Height field with bicubic B-spline fluid warp (R32F / RGBA16F fallback)
- *   Pass 3: Finite-difference normal, smooth glossy key/rim/ambient lighting & temporal accumulation (RGBA16F)
- *   Pass 4: Composite pure smooth Icy Blue Satin color ramp rendered behind the 3D desk scene (zero grain)
- *
- * Only the final color output is remapped to the Icy Blue Satin palette:
- *   #264E86 -> #3D72B4 -> #8DC2F0 -> #B5D9F8 -> #ECF6FF
+ * Zero-noise multi-pass WebGL2 fluid + polished liquid-satin background simulation.
+ *   Pass 1: Fluid advection, divergence/pressure & segment brush (RGBA16F, LinearFilter)
+ *   Pass 2: Smooth low-frequency silk heightfield with bicubic B-spline warp (RGBA16F, LinearFilter)
+ *   Pass 2B: Separable 9-tap Gaussian blur H + V on heightfield (RGBA16F, LinearFilter)
+ *   Pass 3: Wide ±3px Sobel normals, anisotropic liquid-satin sheen & temporal blend (RGBA16F, LinearFilter)
+ *   Pass 4: Sculpted glacial icy-blue satin color ramp rendered behind the 3D desk scene (zero grain/dither)
  */
 const DEFAULT_CONFIG = {
-  ambient: '#121212',
-  keyLight: '#333333',
-  rim: '#4d4d4d',
-  exposure: 1.3,
+  exposure: 0.94,
   speed: 1.0,
   maxPixelRatio: 2,
   surface: {
-    roughness: 0.0,
-    blend: 0.14,
+    blend: 0.16,
     resolution: 0.85,
   },
   fluid: {
-    brushSize: 25,
-    brushStrength: 0.5,
-    distortion: 2.5,
+    brushSize: 28,
+    brushStrength: 0.55,
+    distortion: 2.2,
     decay: 0.98,
-    trail: 0.8,
-    stopDecay: 0.85,
+    trail: 0.82,
+    stopDecay: 0.86,
     resolution: 0.5,
   },
 };
 
-function hexToLinearRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return new THREE.Vector3(
-    ((n >> 16) & 255) / 255,
-    ((n >> 8) & 255) / 255,
-    (n & 255) / 255,
-  );
-}
-
 export function createSatinInfinityDome(scene) {
   const cfg = DEFAULT_CONFIG;
 
-  // Offscreen fullscreen scenes & shared quad geometry
   const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quadGeo = new THREE.PlaneGeometry(2, 2);
 
@@ -77,50 +62,58 @@ export function createSatinInfinityDome(scene) {
     depthTest: false,
     depthWrite: false,
   });
-  const fluidMesh = new THREE.Mesh(quadGeo, fluidMat);
   const fluidScene = new THREE.Scene();
-  fluidScene.add(fluidMesh);
+  fluidScene.add(new THREE.Mesh(quadGeo, fluidMat));
 
-  // Pass 2 — Height field with bicubic B-spline fluid distortion
+  // Pass 2 — Smooth silk heightfield with bicubic B-spline fluid distortion
   const heightMat = new THREE.ShaderMaterial({
     uniforms: {
       uResolution: { value: new THREE.Vector2(1, 1) },
       uTime: { value: 0 },
       uFluid: { value: null },
-      uDistortion: { value: 1.875 },
+      uDistortion: { value: 1.65 },
     },
     vertexShader: FULLSCREEN_VERT,
     fragmentShader: HEIGHT_FRAG,
     depthTest: false,
     depthWrite: false,
   });
-  const heightMesh = new THREE.Mesh(quadGeo, heightMat);
   const heightScene = new THREE.Scene();
-  heightScene.add(heightMesh);
+  heightScene.add(new THREE.Mesh(quadGeo, heightMat));
 
-  // Pass 3 — Surface normal, lighting & temporal accumulation ping-pong
+  // Pass 2B — Separable 9-tap Gaussian blur (eliminates any micro-slope noise before normals)
+  const blurMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTexture: { value: null },
+      uResolution: { value: new THREE.Vector2(1, 1) },
+      uDirection: { value: new THREE.Vector2(1, 0) },
+    },
+    vertexShader: FULLSCREEN_VERT,
+    fragmentShader: BLUR_FRAG,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const blurScene = new THREE.Scene();
+  blurScene.add(new THREE.Mesh(quadGeo, blurMat));
+
+  // Pass 3 — Wide Sobel normal, anisotropic liquid-satin lighting & temporal accumulation ping-pong
   const surfaceMat = new THREE.ShaderMaterial({
     uniforms: {
       uResolution: { value: new THREE.Vector2(1, 1) },
       uTime: { value: 0 },
       uBlend: { value: cfg.surface.blend },
-      uRoughness: { value: cfg.surface.roughness },
       uPrevious: { value: null },
       uHeight: { value: null },
-      uAmbient: { value: hexToLinearRgb(cfg.ambient) },
-      uKey: { value: hexToLinearRgb(cfg.keyLight) },
-      uRim: { value: hexToLinearRgb(cfg.rim) },
     },
     vertexShader: FULLSCREEN_VERT,
     fragmentShader: SURFACE_FRAG,
     depthTest: false,
     depthWrite: false,
   });
-  const surfaceMesh = new THREE.Mesh(quadGeo, surfaceMat);
   const surfaceScene = new THREE.Scene();
-  surfaceScene.add(surfaceMesh);
+  surfaceScene.add(new THREE.Mesh(quadGeo, surfaceMat));
 
-  // Pass 4 — Fullscreen background quad inside main 3D scene behind desk & shadow floor
+  // Pass 4 — Fullscreen background quad behind desk & shadow floor
   const compositeMat = new THREE.ShaderMaterial({
     uniforms: {
       uResolution: { value: new THREE.Vector2(1, 1) },
@@ -137,10 +130,10 @@ export function createSatinInfinityDome(scene) {
   bgQuad.frustumCulled = false;
   scene.add(bgQuad);
 
-  // Shadow floor so the 24" Ice-Blue iMac casts a soft grounded shadow onto the satin
+  // Grounded shadow floor under the 24" Ice-Blue iMac
   const shadowMat = new THREE.ShadowMaterial({
     color: 0x16396b,
-    opacity: 0.13,
+    opacity: 0.16,
   });
   const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), shadowMat);
   shadowFloor.rotation.x = -Math.PI / 2;
@@ -151,6 +144,8 @@ export function createSatinInfinityDome(scene) {
   // FBO target state
   let fluidTargets = [];
   let heightTarget = null;
+  let heightBlurTemp = null;
+  let heightBlurTarget = null;
   let surfaceTargets = [];
   let fluidSize = { w: 0, h: 0 };
   let surfaceSize = { w: 0, h: 0 };
@@ -159,10 +154,9 @@ export function createSatinInfinityDome(scene) {
   let fluidScale = 0.5;
   let frameCount = 0;
   let needsWarmup = true;
-  let activePassMode = 'fbo';
+  let activePassMode = 'rgba16f';
   let lastFluidTex = null;
 
-  // Damped pointer & touch interaction state
   const ptr = {
     x: 0,
     y: 0,
@@ -177,21 +171,21 @@ export function createSatinInfinityDome(scene) {
     for (const rt of fluidTargets) rt.dispose();
     for (const rt of surfaceTargets) rt.dispose();
     if (heightTarget) heightTarget.dispose();
+    if (heightBlurTemp) heightBlurTemp.dispose();
+    if (heightBlurTarget) heightBlurTarget.dispose();
     fluidTargets = [];
     surfaceTargets = [];
     heightTarget = null;
+    heightBlurTemp = null;
+    heightBlurTarget = null;
   }
 
-  function detectFloatFormats(renderer) {
+  function detectTargetType(renderer) {
     const gl = renderer.getContext();
     const hasFloat = Boolean(gl.getExtension('EXT_color_buffer_float'));
     const hasHalf = hasFloat || Boolean(gl.getExtension('EXT_color_buffer_half_float'));
-    return {
-      fluidType: hasHalf ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      surfaceType: hasHalf ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      heightFormat: hasFloat ? THREE.RedFormat : THREE.RGBAFormat,
-      heightType: hasFloat ? THREE.FloatType : (hasHalf ? THREE.HalfFloatType : THREE.UnsignedByteType),
-    };
+    // Always use RGBAFormat + HalfFloatType (linearly filterable by spec in WebGL2)
+    return hasHalf ? THREE.HalfFloatType : THREE.UnsignedByteType;
   }
 
   function ensureTargets(renderer, w, h) {
@@ -211,27 +205,36 @@ export function createSatinInfinityDome(scene) {
     const sH = Math.max(1, Math.round(drawH * cfg.surface.resolution));
 
     const fluidChanged = fW !== fluidSize.w || fH !== fluidSize.h || fluidTargets.length === 0;
-    const surfaceChanged = sW !== surfaceSize.w || sH !== surfaceSize.h || surfaceTargets.length === 0 || !heightTarget;
+    const surfaceChanged =
+      sW !== surfaceSize.w ||
+      sH !== surfaceSize.h ||
+      surfaceTargets.length === 0 ||
+      !heightTarget ||
+      !heightBlurTemp ||
+      !heightBlurTarget;
 
     if (!fluidChanged && !surfaceChanged) return;
 
-    const fmts = detectFloatFormats(renderer);
-    activePassMode = fmts.fluidType === THREE.HalfFloatType ? 'rgba16f' : 'rgba8';
+    const rtType = detectTargetType(renderer);
+    activePassMode = rtType === THREE.HalfFloatType ? 'rgba16f' : 'rgba8';
+
+    const commonOpts = {
+      type: rtType,
+      format: THREE.RGBAFormat,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      wrapS: THREE.ClampToEdgeWrapping,
+      wrapT: THREE.ClampToEdgeWrapping,
+      depthBuffer: false,
+      stencilBuffer: false,
+    };
 
     if (fluidChanged) {
       for (const rt of fluidTargets) rt.dispose();
       fluidSize = { w: fW, h: fH };
-      fluidTargets = createPingPongTargets(fW, fH, {
-        type: fmts.fluidType,
-        format: THREE.RGBAFormat,
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        wrapS: THREE.ClampToEdgeWrapping,
-        wrapT: THREE.ClampToEdgeWrapping,
-        depthBuffer: false,
-        stencilBuffer: false,
-      });
+      fluidTargets = createPingPongTargets(fW, fH, commonOpts);
       fluidMat.uniforms.uResolution.value.set(fW, fH);
+
       const prevTarget = renderer.getRenderTarget();
       const prevClear = renderer.getClearColor(new THREE.Color());
       const prevAlpha = renderer.getClearAlpha();
@@ -251,42 +254,25 @@ export function createSatinInfinityDome(scene) {
     fluidMat.uniforms.uDecay.value = cfg.fluid.decay;
     fluidMat.uniforms.uPressureDecay.value = cfg.fluid.trail;
     fluidMat.uniforms.uStopDecay.value = cfg.fluid.stopDecay;
-    heightMat.uniforms.uDistortion.value = (0.375 * cfg.fluid.distortion) / Math.max(0.01, fluidScale);
+    heightMat.uniforms.uDistortion.value = (0.35 * cfg.fluid.distortion) / Math.max(0.01, fluidScale);
 
     if (surfaceChanged) {
       for (const rt of surfaceTargets) rt.dispose();
       if (heightTarget) heightTarget.dispose();
+      if (heightBlurTemp) heightBlurTemp.dispose();
+      if (heightBlurTarget) heightBlurTarget.dispose();
       surfaceSize = { w: sW, h: sH };
 
-      heightTarget = new THREE.WebGLRenderTarget(sW, sH, {
-        type: fmts.heightType,
-        format: fmts.heightFormat,
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        wrapS: THREE.ClampToEdgeWrapping,
-        wrapT: THREE.ClampToEdgeWrapping,
-        depthBuffer: false,
-        stencilBuffer: false,
-      });
-
-      surfaceTargets = createPingPongTargets(sW, sH, {
-        type: fmts.surfaceType,
-        format: THREE.RGBAFormat,
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        wrapS: THREE.ClampToEdgeWrapping,
-        wrapT: THREE.ClampToEdgeWrapping,
-        depthBuffer: false,
-        stencilBuffer: false,
-      });
+      heightTarget = new THREE.WebGLRenderTarget(sW, sH, commonOpts);
+      heightBlurTemp = new THREE.WebGLRenderTarget(sW, sH, commonOpts);
+      heightBlurTarget = new THREE.WebGLRenderTarget(sW, sH, commonOpts);
+      surfaceTargets = createPingPongTargets(sW, sH, commonOpts);
 
       const prevTarget = renderer.getRenderTarget();
       const prevClear = renderer.getClearColor(new THREE.Color());
       const prevAlpha = renderer.getClearAlpha();
       renderer.setClearColor(0x000000, 1);
-      renderer.setRenderTarget(heightTarget);
-      renderer.clear();
-      for (const rt of surfaceTargets) {
+      for (const rt of [heightTarget, heightBlurTemp, heightBlurTarget, ...surfaceTargets]) {
         renderer.setRenderTarget(rt);
         renderer.clear();
       }
@@ -294,6 +280,7 @@ export function createSatinInfinityDome(scene) {
       renderer.setRenderTarget(prevTarget);
 
       heightMat.uniforms.uResolution.value.set(sW, sH);
+      blurMat.uniforms.uResolution.value.set(sW, sH);
       surfaceMat.uniforms.uResolution.value.set(sW, sH);
       needsWarmup = true;
     }
@@ -302,17 +289,28 @@ export function createSatinInfinityDome(scene) {
   function stepSurface(renderer, simTime) {
     const [prevSurf, nextSurf] = surfaceTargets;
 
-    // Pass 2: height with bicubic fluid warp
+    // Pass 2: smooth silk heightfield
     heightMat.uniforms.uTime.value = simTime;
     heightMat.uniforms.uFluid.value = fluidTargets[0].texture;
     renderer.setRenderTarget(heightTarget);
     renderer.render(heightScene, orthoCam);
 
-    // Pass 3: smooth specular lighting + temporal accumulation (zero jitter)
+    // Pass 2B: separable Gaussian blur (horizontal then vertical)
+    blurMat.uniforms.uTexture.value = heightTarget.texture;
+    blurMat.uniforms.uDirection.value.set(1.5, 0.0);
+    renderer.setRenderTarget(heightBlurTemp);
+    renderer.render(blurScene, orthoCam);
+
+    blurMat.uniforms.uTexture.value = heightBlurTemp.texture;
+    blurMat.uniforms.uDirection.value.set(0.0, 1.5);
+    renderer.setRenderTarget(heightBlurTarget);
+    renderer.render(blurScene, orthoCam);
+
+    // Pass 3: wide ±3px Sobel normals + anisotropic silk lighting
     surfaceMat.uniforms.uTime.value = simTime;
     frameCount = (frameCount + 1) % 100000;
     surfaceMat.uniforms.uPrevious.value = prevSurf.texture;
-    surfaceMat.uniforms.uHeight.value = heightTarget.texture;
+    surfaceMat.uniforms.uHeight.value = heightBlurTarget.texture;
     renderer.setRenderTarget(nextSurf);
     renderer.render(surfaceScene, orthoCam);
 
@@ -343,9 +341,6 @@ export function createSatinInfinityDome(scene) {
   }
 
   return {
-    /**
-     * Feed desktop mouse or mobile touch coordinates in CSS pixels.
-     */
     setPointerClient(clientX, clientY, isStart = false) {
       ptr.x = clientX;
       ptr.y = clientY;
@@ -368,10 +363,6 @@ export function createSatinInfinityDome(scene) {
       ensureTargets(renderer, w, h);
     },
 
-    /**
-     * Advance fluid + height + surface FBO passes and bind result to the background quad.
-     * Must be called right before renderer.render(scene, camera).
-     */
     updateAndRender(renderer, elapsedSec) {
       if (!renderer) return;
       ensureTargets(renderer, cssWidth, cssHeight);
@@ -385,9 +376,11 @@ export function createSatinInfinityDome(scene) {
       if (needsWarmup) {
         needsWarmup = false;
         const simTime = elapsedSec * cfg.speed;
-        for (let i = 0; i < 40; i++) {
-          stepSurface(renderer, simTime);
-        }
+        const prevBlend = surfaceMat.uniforms.uBlend.value;
+        surfaceMat.uniforms.uBlend.value = 1.0;
+        stepSurface(renderer, simTime);
+        surfaceMat.uniforms.uBlend.value = prevBlend;
+        stepSurface(renderer, simTime);
       } else {
         stepFluid(renderer, performance.now());
         stepSurface(renderer, elapsedSec * cfg.speed);
@@ -416,6 +409,7 @@ export function createSatinInfinityDome(scene) {
         },
         frameCount,
         hasFluidTex: Boolean(lastFluidTex),
+        gaussianBlurPass: true,
         removedLegacyRipples: true,
       };
     },
@@ -427,6 +421,7 @@ export function createSatinInfinityDome(scene) {
       quadGeo.dispose();
       fluidMat.dispose();
       heightMat.dispose();
+      blurMat.dispose();
       surfaceMat.dispose();
       compositeMat.dispose();
       shadowFloor.geometry.dispose();
