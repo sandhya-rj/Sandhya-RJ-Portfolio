@@ -70,11 +70,11 @@ const GARDEN_BG_FRAG = /* glsl */ `
     float topGrad = smoothstep(0.45, 1.0, vUv.y);
     base += uLightCol * topGrad * 0.16;
 
-    // Soft drifting background haze clouds
+    // Soft drifting background haze clouds (cool glacial mist)
     float n1 = fbm(vec2(vUv.x * 2.6 + uTime * 0.018, vUv.y * 1.8 - uTime * 0.008));
     float n2 = fbm(vec2(vUv.x * 4.2 - uTime * 0.014, vUv.y * 2.8 + 4.1));
     float haze = smoothstep(0.32, 0.85, n1 * 0.65 + n2 * 0.35);
-    base += mix(uLightCol * 0.25, vec3(0.18, 0.21, 0.30), 0.35) * haze * 0.14;
+    base += mix(uLightCol * 0.34, vec3(0.46, 0.72, 0.96), 0.42) * haze * 0.22;
 
     gl_FragColor = vec4(base, 1.0);
   }
@@ -132,8 +132,11 @@ const FLORA_FRAG = /* glsl */ `
     vec3 rgb = c.rgb * uTint;
     float lum = dot(rgb, vec3(0.299, 0.587, 0.114));
     rgb = mix(rgb, vec3(lum), uMute);
+    // Gentle cool glacial shift: preserves crisp white/pearl petals while cooling warm shadows
+    vec3 cooled = rgb * vec3(0.86, 0.96, 1.08);
+    rgb = mix(cooled, rgb, smoothstep(0.55, 0.96, lum) * 0.45);
     // Subtle translucent rim/backlight lift through petals
-    rgb += uLightCol * (0.14 + 0.18 * vT) * uGlowAmt * (0.3 + lum);
+    rgb += uLightCol * (0.14 + 0.20 * vT) * uGlowAmt * (0.28 + lum);
     rgb = mix(rgb, uAir, uPale);
     gl_FragColor = vec4(rgb, c.a * uAlpha);
   }
@@ -630,8 +633,8 @@ const GLASS_FRAG = /* glsl */ `
 
     vec3 col = mix(clearCol, spreadCol, fog0 * (1.0 - cleared * 0.95));
 
-    // Subtle atmospheric veil lifted lightly so dark zones stay rich & blooms luminous
-    vec3 veil = uVeilCol * (0.95 + uGlow * backLight(vec2(uv.x, 1.0 - uv.y)) * uLightTint * 2.8);
+    // Subtle atmospheric veil harmonized to icy-blue frosted glass
+    vec3 veil = uVeilCol * (0.92 + uGlow * backLight(vec2(uv.x, 1.0 - uv.y)) * uLightTint * 2.2);
     col = mix(col, veil, fog0 * (1.0 - cleared * 0.94) * uVeil);
 
     // Delicate hairline glossy wipe streaks aligned with stroke direction
@@ -643,17 +646,17 @@ const GLASS_FRAG = /* glsl */ `
         mod(dot(px, dir) * 0.016, 289.0)
       ));
       float edgeGlow = smoothstep(0.04, 0.34, cleared) * smoothstep(0.92, 0.38, cleared);
-      col = mix(col, veil * 1.65 + vec3(0.11, 0.14, 0.20), uStreak * cleared * smoothstep(0.42, 0.84, st) * 0.36);
-      col += vec3(0.08, 0.10, 0.15) * edgeGlow * 0.28;
+      col = mix(col, veil * 1.38 + vec3(0.14, 0.22, 0.32), uStreak * cleared * smoothstep(0.42, 0.84, st) * 0.34);
+      col += vec3(0.12, 0.18, 0.26) * edgeGlow * 0.28;
     }
 
     // Crisp droplet refraction caustics and dual specular highlights
-    col += uCaustic * caustic * vec3(0.30, 0.34, 0.42);
+    col += uCaustic * caustic * vec3(0.32, 0.44, 0.58);
     col = dropLight(col, n, h, m, rad);
 
-    // Gentle edge vignette only (zero black scalloped border!)
+    // Gentle icy-blue edge vignette only (zero black scalloped border!)
     vec2 vc = (uv - 0.5) * vec2(1.0, 1.08);
-    float vig = 1.0 - smoothstep(0.48, 0.96, dot(vc, vc) * 1.12) * 0.22;
+    float vig = 1.0 - smoothstep(0.50, 0.98, dot(vc, vc) * 1.10) * 0.18;
     col *= vig;
 
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -672,36 +675,36 @@ function pointToSegDist(px, py, ax, ay, bx, by) {
 // Normalized coordinates: x in [0..1], y in [0..1] (0 = bottom, 1 = top)
 // zOrder: low = deep background, high = hero foreground
 const GARDEN_LAYOUT = [
-  // Deep ferns, palms & moss anchors (framing the full widescreen height)
-  { file: 'flora-19.webp', x: 0.06, y: -0.06, h: 1.12, hold: [0.5, 0.04], hang: 0, rot: 0.09, flip: 1, mute: 0.26, alpha: 0.90, tint: '#96a8c0', swayAmp: 0.026, swayFreq: 0.25, phase: 0.4, glow: 0.38 },
-  { file: 'flora-19.webp', x: 0.94, y: -0.06, h: 1.14, hold: [0.5, 0.04], hang: 0, rot: -0.10, flip: -1, mute: 0.28, alpha: 0.88, tint: '#90a2ba', swayAmp: 0.024, swayFreq: 0.23, phase: 1.9, glow: 0.36 },
-  { file: 'flora-18.webp', x: 0.24, y: -0.04, h: 0.74, hold: [0.5, 0.06], hang: 0, rot: -0.05, flip: 1, mute: 0.22, alpha: 0.88, tint: '#9eb2bc', swayAmp: 0.032, swayFreq: 0.30, phase: 0.9, glow: 0.30 },
-  { file: 'flora-17.webp', x: 0.76, y: -0.05, h: 0.72, hold: [0.5, 0.08], hang: 0, rot: 0.04, flip: -1, mute: 0.24, alpha: 0.88, tint: '#94abb2', swayAmp: 0.030, swayFreq: 0.28, phase: 2.3, glow: 0.28 },
-  { file: 'flora-20.webp', x: 0.16, y: -0.02, h: 0.38, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.30, alpha: 0.90, tint: '#849486', swayAmp: 0.008, swayFreq: 0.18, phase: 0.2, glow: 0.14 },
-  { file: 'flora-21.webp', x: 0.50, y: -0.02, h: 0.28, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.32, alpha: 0.86, tint: '#798b7e', swayAmp: 0.006, swayFreq: 0.16, phase: 1.1, glow: 0.16 },
-  { file: 'flora-20.webp', x: 0.86, y: -0.03, h: 0.36, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: -1, mute: 0.30, alpha: 0.88, tint: '#7c8e82', swayAmp: 0.007, swayFreq: 0.17, phase: 2.7, glow: 0.14 },
+  // Deep ferns, palms & frost-eucalyptus anchors (framing the full widescreen height)
+  { file: 'flora-19.webp', x: 0.06, y: -0.06, h: 1.12, hold: [0.5, 0.04], hang: 0, rot: 0.09, flip: 1, mute: 0.32, alpha: 0.90, tint: '#79a8cc', swayAmp: 0.026, swayFreq: 0.25, phase: 0.4, glow: 0.42 },
+  { file: 'flora-19.webp', x: 0.94, y: -0.06, h: 1.14, hold: [0.5, 0.04], hang: 0, rot: -0.10, flip: -1, mute: 0.34, alpha: 0.88, tint: '#71a0c4', swayAmp: 0.024, swayFreq: 0.23, phase: 1.9, glow: 0.40 },
+  { file: 'flora-18.webp', x: 0.24, y: -0.04, h: 0.74, hold: [0.5, 0.06], hang: 0, rot: -0.05, flip: 1, mute: 0.28, alpha: 0.88, tint: '#7fb3c8', swayAmp: 0.032, swayFreq: 0.30, phase: 0.9, glow: 0.34 },
+  { file: 'flora-17.webp', x: 0.76, y: -0.05, h: 0.72, hold: [0.5, 0.08], hang: 0, rot: 0.04, flip: -1, mute: 0.30, alpha: 0.88, tint: '#76aab8', swayAmp: 0.030, swayFreq: 0.28, phase: 2.3, glow: 0.32 },
+  { file: 'flora-20.webp', x: 0.16, y: -0.02, h: 0.38, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.36, alpha: 0.88, tint: '#638fa4', swayAmp: 0.008, swayFreq: 0.18, phase: 0.2, glow: 0.18 },
+  { file: 'flora-21.webp', x: 0.50, y: -0.02, h: 0.28, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.38, alpha: 0.86, tint: '#5d889c', swayAmp: 0.006, swayFreq: 0.16, phase: 1.1, glow: 0.20 },
+  { file: 'flora-20.webp', x: 0.86, y: -0.03, h: 0.36, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: -1, mute: 0.36, alpha: 0.88, tint: '#618aa0', swayAmp: 0.007, swayFreq: 0.17, phase: 2.7, glow: 0.18 },
 
-  // Mid-ground lush flower bunches filling the horizon & upper third
-  { file: 'flora-10.webp', x: 0.18, y: -0.04, h: 1.02, hold: [0.5, 0.05], hang: 0, rot: 0.05, flip: 1, mute: 0.12, alpha: 0.96, tint: '#d4dcf6', swayAmp: 0.034, swayFreq: 0.33, phase: 1.5, glow: 0.52 },
-  { file: 'flora-06.webp', x: 0.68, y: -0.04, h: 0.84, hold: [0.5, 0.05], hang: 0, rot: -0.03, flip: 1, mute: 0.10, alpha: 0.97, tint: '#d6e0fc', swayAmp: 0.024, swayFreq: 0.27, phase: 0.7, glow: 0.56 },
-  { file: 'flora-11.webp', x: 0.34, y: -0.04, h: 0.92, hold: [0.5, 0.04], hang: 0, rot: 0.02, flip: 1, mute: 0.14, alpha: 0.95, tint: '#ddd4ea', swayAmp: 0.038, swayFreq: 0.37, phase: 2.8, glow: 0.50 },
-  { file: 'flora-09.webp', x: 0.83, y: -0.04, h: 0.94, hold: [0.5, 0.05], hang: 0, rot: -0.06, flip: -1, mute: 0.12, alpha: 0.95, tint: '#e8deee', swayAmp: 0.033, swayFreq: 0.32, phase: 0.1, glow: 0.46 },
-  { file: 'flora-07.webp', x: 0.45, y: -0.04, h: 1.06, hold: [0.5, 0.05], hang: 0, rot: -0.03, flip: 1, mute: 0.08, alpha: 0.98, tint: '#f6f2fa', swayAmp: 0.030, swayFreq: 0.28, phase: 1.2, glow: 0.64 },
-  { file: 'flora-08.webp', x: 0.60, y: -0.04, h: 0.92, hold: [0.5, 0.06], hang: 0, rot: 0.04, flip: -1, mute: 0.10, alpha: 0.97, tint: '#eee8f0', swayAmp: 0.026, swayFreq: 0.31, phase: 3.3, glow: 0.55 },
-  { file: 'flora-12.webp', x: 0.11, y: -0.04, h: 0.88, hold: [0.5, 0.04], hang: 0, rot: 0.09, flip: 1, mute: 0.10, alpha: 0.95, tint: '#f4e2ec', swayAmp: 0.036, swayFreq: 0.34, phase: 2.0, glow: 0.50 },
+  // Mid-ground lush icy-blue & periwinkle flower bunches filling the horizon & upper third
+  { file: 'flora-10.webp', x: 0.18, y: -0.04, h: 1.02, hold: [0.5, 0.05], hang: 0, rot: 0.05, flip: 1, mute: 0.16, alpha: 0.96, tint: '#b8d8ff', swayAmp: 0.034, swayFreq: 0.33, phase: 1.5, glow: 0.58 },
+  { file: 'flora-06.webp', x: 0.68, y: -0.04, h: 0.84, hold: [0.5, 0.05], hang: 0, rot: -0.03, flip: 1, mute: 0.14, alpha: 0.97, tint: '#bddcff', swayAmp: 0.024, swayFreq: 0.27, phase: 0.7, glow: 0.62 },
+  { file: 'flora-11.webp', x: 0.34, y: -0.04, h: 0.92, hold: [0.5, 0.04], hang: 0, rot: 0.02, flip: 1, mute: 0.22, alpha: 0.95, tint: '#c8d6f8', swayAmp: 0.038, swayFreq: 0.37, phase: 2.8, glow: 0.54 },
+  { file: 'flora-09.webp', x: 0.83, y: -0.04, h: 0.94, hold: [0.5, 0.05], hang: 0, rot: -0.06, flip: -1, mute: 0.20, alpha: 0.95, tint: '#d4e2fa', swayAmp: 0.033, swayFreq: 0.32, phase: 0.1, glow: 0.50 },
+  { file: 'flora-07.webp', x: 0.45, y: -0.04, h: 1.06, hold: [0.5, 0.05], hang: 0, rot: -0.03, flip: 1, mute: 0.16, alpha: 0.98, tint: '#eef6ff', swayAmp: 0.030, swayFreq: 0.28, phase: 1.2, glow: 0.68 },
+  { file: 'flora-08.webp', x: 0.60, y: -0.04, h: 0.92, hold: [0.5, 0.06], hang: 0, rot: 0.04, flip: -1, mute: 0.20, alpha: 0.97, tint: '#e2f0ff', swayAmp: 0.026, swayFreq: 0.31, phase: 3.3, glow: 0.58 },
+  { file: 'flora-12.webp', x: 0.11, y: -0.04, h: 0.88, hold: [0.5, 0.04], hang: 0, rot: 0.09, flip: 1, mute: 0.24, alpha: 0.95, tint: '#d2e6ff', swayAmp: 0.036, swayFreq: 0.34, phase: 2.0, glow: 0.54 },
 
-  // Hanging top-canopy floral curtains (graceful downward sway)
-  { file: 'flora-13.webp', x: 0.22, y: 1.04, h: 0.72, hold: [0.5, 0.94], hang: 1, rot: 0.03, flip: 1, mute: 0.12, alpha: 0.92, tint: '#e4dcf8', swayAmp: 0.042, swayFreq: 0.29, phase: 0.6, glow: 0.44 },
-  { file: 'flora-16.webp', x: 0.44, y: 1.04, h: 0.64, hold: [0.5, 0.94], hang: 1, rot: -0.02, flip: 1, mute: 0.06, alpha: 0.96, tint: '#faf4f6', swayAmp: 0.046, swayFreq: 0.32, phase: 1.8, glow: 0.52 },
-  { file: 'flora-14.webp', x: 0.64, y: 1.04, h: 0.68, hold: [0.5, 0.94], hang: 1, rot: 0.02, flip: -1, mute: 0.10, alpha: 0.90, tint: '#f4dee9', swayAmp: 0.050, swayFreq: 0.27, phase: 2.9, glow: 0.46 },
-  { file: 'flora-15.webp', x: 0.84, y: 1.04, h: 0.66, hold: [0.5, 0.94], hang: 1, rot: -0.04, flip: 1, mute: 0.12, alpha: 0.92, tint: '#d4e4fc', swayAmp: 0.044, swayFreq: 0.30, phase: 0.3, glow: 0.40 },
+  // Hanging top-canopy frosted floral curtains (graceful downward sway)
+  { file: 'flora-13.webp', x: 0.22, y: 1.04, h: 0.72, hold: [0.5, 0.94], hang: 1, rot: 0.03, flip: 1, mute: 0.18, alpha: 0.92, tint: '#cfe4ff', swayAmp: 0.042, swayFreq: 0.29, phase: 0.6, glow: 0.48 },
+  { file: 'flora-16.webp', x: 0.44, y: 1.04, h: 0.64, hold: [0.5, 0.94], hang: 1, rot: -0.02, flip: 1, mute: 0.14, alpha: 0.96, tint: '#f2f8ff', swayAmp: 0.046, swayFreq: 0.32, phase: 1.8, glow: 0.56 },
+  { file: 'flora-14.webp', x: 0.64, y: 1.04, h: 0.68, hold: [0.5, 0.94], hang: 1, rot: 0.02, flip: -1, mute: 0.22, alpha: 0.90, tint: '#d8e8ff', swayAmp: 0.050, swayFreq: 0.27, phase: 2.9, glow: 0.50 },
+  { file: 'flora-15.webp', x: 0.84, y: 1.04, h: 0.66, hold: [0.5, 0.94], hang: 1, rot: -0.04, flip: 1, mute: 0.16, alpha: 0.92, tint: '#c0dcff', swayAmp: 0.044, swayFreq: 0.30, phase: 0.3, glow: 0.44 },
 
-  // Hero luminous cream/white/blush foreground blooms (fill the center wipe zone!)
-  { file: 'flora-03.webp', x: 0.29, y: -0.04, h: 1.02, hold: [0.5, 0.04], hang: 0, rot: -0.04, flip: 1, mute: 0.05, alpha: 0.99, tint: '#faf6fc', swayAmp: 0.040, swayFreq: 0.35, phase: 1.1, glow: 0.72 },
-  { file: 'flora-01.webp', x: 0.50, y: -0.02, h: 1.06, hold: [0.5, 0.04], hang: 0, rot: 0.02, flip: 1, mute: 0.04, alpha: 1.00, tint: '#fff5f7', swayAmp: 0.028, swayFreq: 0.28, phase: 0.5, glow: 0.78 },
-  { file: 'flora-02.webp', x: 0.71, y: -0.02, h: 1.02, hold: [0.5, 0.04], hang: 0, rot: -0.05, flip: -1, mute: 0.04, alpha: 0.99, tint: '#fff9f2', swayAmp: 0.032, swayFreq: 0.30, phase: 2.2, glow: 0.74 },
-  { file: 'flora-04.webp', x: 0.39, y: -0.02, h: 0.92, hold: [0.5, 0.04], hang: 0, rot: 0.08, flip: 1, mute: 0.05, alpha: 0.99, tint: '#fff0f5', swayAmp: 0.034, swayFreq: 0.32, phase: 3.1, glow: 0.68 },
-  { file: 'flora-05.webp', x: 0.62, y: -0.02, h: 0.78, hold: [0.5, 0.05], hang: 0, rot: -0.10, flip: 1, mute: 0.04, alpha: 0.99, tint: '#fffaf0', swayAmp: 0.038, swayFreq: 0.34, phase: 1.7, glow: 0.70 },
+  // Hero luminous frost-white & glacial-pearl foreground blooms (fill the center wipe zone!)
+  { file: 'flora-03.webp', x: 0.29, y: -0.04, h: 1.02, hold: [0.5, 0.04], hang: 0, rot: -0.04, flip: 1, mute: 0.20, alpha: 0.99, tint: '#eaf4ff', swayAmp: 0.040, swayFreq: 0.35, phase: 1.1, glow: 0.72 },
+  { file: 'flora-01.webp', x: 0.50, y: -0.02, h: 1.06, hold: [0.5, 0.04], hang: 0, rot: 0.02, flip: 1, mute: 0.26, alpha: 1.00, tint: '#f4f9ff', swayAmp: 0.028, swayFreq: 0.28, phase: 0.5, glow: 0.76 },
+  { file: 'flora-02.webp', x: 0.71, y: -0.02, h: 1.02, hold: [0.5, 0.04], hang: 0, rot: -0.05, flip: -1, mute: 0.24, alpha: 0.99, tint: '#eef6ff', swayAmp: 0.032, swayFreq: 0.30, phase: 2.2, glow: 0.72 },
+  { file: 'flora-04.webp', x: 0.39, y: -0.02, h: 0.92, hold: [0.5, 0.04], hang: 0, rot: 0.08, flip: 1, mute: 0.26, alpha: 0.99, tint: '#e4f1ff', swayAmp: 0.034, swayFreq: 0.32, phase: 3.1, glow: 0.68 },
+  { file: 'flora-05.webp', x: 0.62, y: -0.02, h: 0.78, hold: [0.5, 0.05], hang: 0, rot: -0.10, flip: 1, mute: 0.22, alpha: 0.99, tint: '#f0f7ff', swayAmp: 0.038, swayFreq: 0.34, phase: 1.7, glow: 0.70 },
 ];
 
 export function createFrostedFloraWallpaper(container, options = {}) {
@@ -781,8 +784,8 @@ export function createFrostedFloraWallpaper(container, options = {}) {
       uSize: { value: new THREE.Vector2(gardenW, gardenH) },
       uLight: { value: new THREE.Vector2(0.5, 0.78) },
       uLightSize: { value: 0.42 },
-      uLightCol: { value: new THREE.Color('#222d81') },
-      uAir: { value: new THREE.Color('#020308') },
+      uLightCol: { value: new THREE.Color('#4ca4f6') },
+      uAir: { value: new THREE.Color('#0c2444') },
     },
     vertexShader: QUAD_VERT,
     fragmentShader: GARDEN_BG_FRAG,
@@ -799,8 +802,8 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     uniforms: {
       uTime: { value: 0 },
       uSize: { value: new THREE.Vector2(gardenW, gardenH) },
-      uMistCol: { value: new THREE.Color('#2a314c') },
-      uOpacity: { value: 0.28 },
+      uMistCol: { value: new THREE.Color('#78b4ea') },
+      uOpacity: { value: 0.24 },
     },
     vertexShader: QUAD_VERT,
     fragmentShader: GARDEN_MIST_FRAG,
@@ -878,10 +881,10 @@ export function createFrostedFloraWallpaper(container, options = {}) {
         uTint: { value: new THREE.Color(spec.tint) },
         uAlpha: { value: spec.alpha },
         uMute: { value: spec.mute },
-        uPale: { value: 0.06 },
-        uAir: { value: new THREE.Color('#020308') },
+        uPale: { value: 0.04 },
+        uAir: { value: new THREE.Color('#102e54') },
         uGlowAmt: { value: spec.glow },
-        uLightCol: { value: new THREE.Color('#3b4db8') },
+        uLightCol: { value: new THREE.Color('#74bfff') },
       },
       vertexShader: FLORA_VERT,
       fragmentShader: FLORA_FRAG,
@@ -919,7 +922,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
         uPos: { value: new THREE.Vector2(bx * gardenW, by * gardenH) },
         uRadius: { value: radius },
         uView: { value: new THREE.Vector2(gardenW, gardenH) },
-        uColor: { value: new THREE.Color(i % 3 === 0 ? '#dbe8ff' : '#fff6ea') },
+        uColor: { value: new THREE.Color(i % 3 === 0 ? '#eef8ff' : '#96d9ff') },
         uAlpha: { value: 0.45 },
       },
       vertexShader: BOKEH_VERT,
@@ -1072,11 +1075,11 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     uLight: { value: new THREE.Vector2(0.5, 0.81) },
     uLightSize: { value: 0.38 },
     uGlow: { value: 0.18 },
-    uLightTint: { value: new THREE.Color('#222d81') },
-    uVeilCol: { value: new THREE.Color('#332e2e') },
-    uHumid: { value: 1.097 },
-    uDensity: { value: 1.177 },
-    uVeil: { value: 0.17 },
+    uLightTint: { value: new THREE.Color('#88cbff') },
+    uVeilCol: { value: new THREE.Color('#5f99cf') },
+    uHumid: { value: 0.96 },
+    uDensity: { value: 0.92 },
+    uVeil: { value: 0.22 },
     uWaver: { value: 1.3 },
     uMistRegrow: { value: 0.72 },
     uMistReach: { value: 182.0 * 0.14 },
