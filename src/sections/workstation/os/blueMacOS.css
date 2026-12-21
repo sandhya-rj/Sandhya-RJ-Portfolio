@@ -13,6 +13,21 @@
   border-radius: 6px;
 }
 
+.macos input,
+.macos textarea,
+.macos [contenteditable] {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  pointer-events: auto !important;
+  cursor: text !important;
+  position: relative;
+  z-index: 2;
+}
+
+.macos.is-dragging-win iframe {
+  pointer-events: none !important;
+}
+
 .macos[data-wallpaper="1"] {
   background:
     radial-gradient(ellipse 70% 60% at 75% 22%, rgba(255, 255, 255, 0.52) 0%, transparent 58%),
@@ -616,6 +631,23 @@
   background: #2b7be9;
   color: #fff;
   border-bottom-right-radius: 5px;
+}
+
+.msg-delivered {
+  align-self: flex-end;
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.46);
+  margin-top: -3px;
+  padding-right: 4px;
+}
+
+.msg-out-actions {
+  align-self: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
 }
 
 .msg-app__links {
@@ -1911,6 +1943,20 @@
   color: #ffffff;
   border-top-color: #007acc;
 }
+
+.vsc-wb__crumb {
+  padding: 4px 16px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #8b949e;
+  background: #1e1e1e;
+  border-bottom: 1px solid #282828;
+}
+
+.vsc-tok-com { color: #6a9955; }
+.vsc-tok-str { color: #ce9178; }
+.vsc-tok-kw  { color: #569cd6; }
+.vsc-tok-num { color: #b5cea8; }
 
 .vsc-wb__code {
   flex: 1;

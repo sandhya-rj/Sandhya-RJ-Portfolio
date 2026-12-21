@@ -448,7 +448,13 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   // Clicking desk background toggles idle <-> desk; dragging off monitor defers exit until pointerup.
   const onPointerDown = (e) => {
     if (!stageActive) return;
-    if (e.target.closest('#ws-hud') || e.target.closest('#ws-mobile-os')) return;
+    if (
+      e.target.closest('#ws-hud') ||
+      e.target.closest('#ws-mobile-os') ||
+      e.target.closest('.macos__win, input, textarea, select, [contenteditable]')
+    ) {
+      return;
+    }
 
     mouseClickInProgress = true;
     const overScreen = isEventOverMonitor(e);
@@ -486,6 +492,15 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
 
   const onKeyDown = (e) => {
     if (!stageActive) return;
+    const active = document.activeElement;
+    const target = e.target;
+    const inEditable =
+      (active && active.matches?.('input, textarea, select, [contenteditable]')) ||
+      (target && target.closest?.('input, textarea, select, [contenteditable]'));
+    if (inEditable) {
+      if (e.key === 'Escape') active?.blur?.();
+      return;
+    }
     if (e.key === 'Escape') {
       if (state === 'monitor') transitionTo(isMobileViewport() ? 'idle' : 'desk');
       else if (state === 'desk') transitionTo('idle');

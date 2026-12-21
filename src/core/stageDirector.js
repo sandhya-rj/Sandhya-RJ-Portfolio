@@ -222,6 +222,7 @@ export function initStageDirector() {
 
   // --- Deliberate Gesture Triggers (never hijack desktop/mobile OS scrolling) ---
   window.addEventListener('wheel', (e) => {
+    if (e.target.closest?.('.macos__win, .macos')) return;
     const now = performance.now();
     if (isTransitioning || now < wheelLockUntil) return;
 
@@ -266,8 +267,10 @@ export function initStageDirector() {
 
   window.addEventListener('keydown', (e) => {
     if (isTransitioning) return;
+    const active = document.activeElement;
+    if (active && active.matches?.('input, textarea, select, [contenteditable]')) return;
     if (stageState === 'hero' && (e.key === 'Enter' || e.key === 'ArrowDown')) {
-      const tag = document.activeElement?.tagName;
+      const tag = active?.tagName;
       if (tag === 'BUTTON' || tag === 'A') return;
       enterWorkstation();
     }

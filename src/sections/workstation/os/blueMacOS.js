@@ -242,6 +242,20 @@ function mountProjectsGallery(container) {
   render();
 }
 
+function highlightCode(src) {
+  const escaped = escapeHtml(src);
+  return escaped.replace(
+    /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|&lt;!--[\s\S]*?--&gt;)|(&quot;(?:\\.|[^&]|&(?!quot;))*&quot;|&#39;(?:\\.|[^&#])*&#39;|`[^`]*`)|\b(import|export|from|const|let|var|function|return|if|else|for|while|new|async|await|class|extends|true|false|null|undefined|try|catch|typeof|of|in)\b|\b(\d+(?:\.\d+)?)\b/g,
+    (match, comment, str, kw, num) => {
+      if (comment) return `<span class="vsc-tok-com">${comment}</span>`;
+      if (str) return `<span class="vsc-tok-str">${str}</span>`;
+      if (kw) return `<span class="vsc-tok-kw">${kw}</span>`;
+      if (num) return `<span class="vsc-tok-num">${num}</span>`;
+      return match;
+    }
+  );
+}
+
 export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   const root = document.createElement('div');
   root.className = 'macos';
@@ -355,9 +369,30 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     });
   }
 
+  function syncActiveApp() {
+    let topWin = null;
+    let topZ = -1;
+    windows.forEach((w, id) => {
+      if (w.classList.contains('is-minimized')) return;
+      const z = parseInt(w.style.zIndex || '0', 10);
+      if (z >= topZ) {
+        topZ = z;
+        topWin = id;
+      }
+    });
+    if (!topWin) {
+      activeAppLabel.textContent = 'Finder';
+      return;
+    }
+    const app = APP_LIST.find((a) => a.id === topWin);
+    activeAppLabel.textContent = app ? app.label : 'Finder';
+  }
+
   function focusWin(id, win) {
-    zTop++;
-    win.style.zIndex = String(zTop);
+    if (win.style.zIndex !== String(zTop)) {
+      zTop++;
+      win.style.zIndex = String(zTop);
+    }
     const app = APP_LIST.find((a) => a.id === id);
     activeAppLabel.textContent = app ? app.label : 'Finder';
   }
@@ -662,45 +697,68 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     renderView();
   }
 
-  /* ---------- Real VS Code Workbench (Activity Bar + Explorer + Tabs + Status Bar) ---------- */
+  /* ---------- Real VS Code (Live github1s.com + Real Local Repo File Viewer) ---------- */
   function buildCode(body) {
-    const files = [
-      ...PROJECTS.map((p) => ({
-        name: p.file,
-        lang: 'Markdown',
-        content: `# ${p.order}. ${p.title}\n## ${p.subtitle}\n\n${p.detailParagraphs.join('\n\n')}\n\n> ${p.principle}\n\nMain Stack: ${p.stack}\n`,
-      })),
-      { name: 'about.md', lang: 'Markdown', content: ABOUT_MARKDOWN },
-      { name: 'experience.md', lang: 'Markdown', content: EXPERIENCE_MARKDOWN },
-      { name: 'stack.json', lang: 'JSON', content: STACK_JSON },
+    const repoFiles = [
+      { path: 'src/core/stageDirector.js', label: 'stageDirector.js', lang: 'JavaScript' },
+      { path: 'src/sections/hero/avatarHead.js', label: 'avatarHead.js', lang: 'JavaScript' },
+      { path: 'src/sections/workstation/scene/satinDome.js', label: 'satinDome.js', lang: 'JavaScript' },
+      { path: 'src/sections/workstation/scene/imacDesk.js', label: 'imacDesk.js', lang: 'JavaScript' },
+      { path: 'src/sections/workstation/os/blueMacOS.js', label: 'blueMacOS.js', lang: 'JavaScript' },
+      { path: 'index.html', label: 'index.html', lang: 'HTML' },
     ];
 
-    let mode = 'local';
+    const fileCache = new Map();
+    let mode = 'live';
     let activeFile = 0;
 
     body.innerHTML = `
       <div class="vsc-wb">
         <div class="vsc-wb__top">
           <div class="vsc-wb__modes">
-            <button type="button" class="vsc-wb__mode is-active" data-vmode="local">Local Explorer</button>
-            <button type="button" class="vsc-wb__mode" data-vmode="live">Live github1s</button>
+            <button type="button" class="vsc-wb__mode is-active" data-vmode="live">Live Repo</button>
+            <button type="button" class="vsc-wb__mode" data-vmode="local">Local Files</button>
           </div>
-          <a class="vsc-wb__repo" href="${LINKS.portfolioRepo}" target="_blank" rel="noopener noreferrer">sandhya-rj/Sandhya-RJ-Portfolio</a>
+          <a class="vsc-wb__repo" href="${LINKS.portfolioRepo}" target="_blank" rel="noopener noreferrer">Open on GitHub &#8599;</a>
         </div>
         <div class="vsc-wb__stage" data-vstage></div>
         <div class="vsc-wb__status">
           <span class="vsc-wb__st-left">
             <span>main</span>
-            <span>0 errors</span>
+            <span>sandhya-rj/Sandhya-RJ-Portfolio</span>
             <span>UTF-8</span>
           </span>
-          <span class="vsc-wb__st-right" data-vlang>Markdown</span>
+          <span class="vsc-wb__st-right" data-vlang>github1s</span>
         </div>
       </div>
     `;
 
     const stage = body.querySelector('[data-vstage]');
     const langEl = body.querySelector('[data-vlang]');
+
+    const loadLocalFile = async (idx) => {
+      const f = repoFiles[idx];
+      const codeEl = stage.querySelector('[data-vcode]');
+      if (!codeEl) return;
+      if (fileCache.has(f.path)) {
+        codeEl.innerHTML = highlightCode(fileCache.get(f.path));
+        return;
+      }
+      codeEl.textContent = `Loading ${f.path}...`;
+      try {
+        const res = await fetch(`/${f.path}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        fileCache.set(f.path, text);
+        if (mode === 'local' && activeFile === idx) {
+          codeEl.innerHTML = highlightCode(text);
+        }
+      } catch (err) {
+        if (mode === 'local' && activeFile === idx) {
+          codeEl.textContent = `Could not load /${f.path} (${err.message}).`;
+        }
+      }
+    };
 
     const render = () => {
       body
@@ -710,21 +768,19 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         langEl.textContent = 'github1s';
         stage.innerHTML = `
           <div class="vscode-live">
-            <div class="vscode-live__note">
-              <span>${escapeHtml(LINKS.portfolioVsCode)}</span>
-              <button type="button" class="vsc-wb__btn" data-vback-local>Back to Local</button>
-            </div>
-            <iframe class="vscode-iframe" src="${LINKS.portfolioVsCode}" title="VS Code github1s"></iframe>
+            <iframe
+              class="vscode-iframe"
+              src="${LINKS.portfolioVsCode}"
+              title="VS Code — sandhya-rj/Sandhya-RJ-Portfolio"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+              style="background:#1e1e1e;"
+            ></iframe>
           </div>
         `;
-        stage.querySelector('[data-vback-local]').addEventListener('click', () => {
-          mode = 'local';
-          render();
-        });
         return;
       }
 
-      const f = files[activeFile];
+      const f = repoFiles[activeFile];
       langEl.textContent = f.lang;
       stage.innerHTML = `
         <div class="vsc-wb__main">
@@ -737,24 +793,24 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
           <aside class="vsc-wb__side">
             <div class="vsc-wb__side-title">EXPLORER</div>
             <div class="vsc-wb__folder">SANDHYA-RJ-PORTFOLIO</div>
-            ${files
+            ${repoFiles
               .map(
                 (file, i) =>
-                  `<button type="button" class="vsc-wb__file ${i === activeFile ? 'is-active' : ''}" data-file="${i}">${file.name}</button>`
+                  `<button type="button" class="vsc-wb__file ${i === activeFile ? 'is-active' : ''}" data-file="${i}" title="${escapeHtml(file.path)}">${escapeHtml(file.label)}</button>`
               )
               .join('')}
           </aside>
           <div class="vsc-wb__editor-wrap">
             <div class="vsc-wb__tabs">
-              ${files
-                .slice(0, 5)
+              ${repoFiles
                 .map(
                   (file, i) =>
-                    `<button type="button" class="vsc-wb__tab ${i === activeFile ? 'is-active' : ''}" data-file="${i}">${file.name}</button>`
+                    `<button type="button" class="vsc-wb__tab ${i === activeFile ? 'is-active' : ''}" data-file="${i}">${escapeHtml(file.label)}</button>`
                 )
                 .join('')}
             </div>
-            <pre class="vsc-wb__code">${escapeHtml(f.content)}</pre>
+            <div class="vsc-wb__crumb">${escapeHtml(f.path)}</div>
+            <pre class="vsc-wb__code"><code data-vcode></code></pre>
           </div>
         </div>
       `;
@@ -764,6 +820,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
           render();
         });
       });
+      loadLocalFile(activeFile);
     };
 
     body.querySelectorAll('[data-vmode]').forEach((b) => {
@@ -1106,6 +1163,10 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       }, 1800);
     });
 
+    form.addEventListener('click', (e) => {
+      if (!e.target.closest('button')) input.focus();
+    });
+
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const text = input.value.trim();
@@ -1116,13 +1177,38 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       out.textContent = text;
       thread.appendChild(out);
 
+      const status = document.createElement('div');
+      status.className = 'msg-delivered';
+      status.textContent = 'Delivered';
+      thread.appendChild(status);
+
+      const actions = document.createElement('div');
+      actions.className = 'msg-out-actions';
+
       const mailLink = document.createElement('a');
       mailLink.className = 'msg-pill';
-      mailLink.style.alignSelf = 'flex-start';
-      mailLink.href = `mailto:${LINKS.email}?subject=${encodeURIComponent('Hello Sandhya')}&body=${encodeURIComponent(text)}`;
+      mailLink.href = `mailto:${LINKS.email}?subject=${encodeURIComponent('Portfolio Message')}&body=${encodeURIComponent(text)}`;
       mailLink.textContent = 'Send via Mail';
-      thread.appendChild(mailLink);
+      actions.appendChild(mailLink);
+
+      const copyMsg = document.createElement('button');
+      copyMsg.type = 'button';
+      copyMsg.className = 'msg-pill';
+      copyMsg.textContent = 'Copy Message';
+      copyMsg.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {}
+        copyMsg.textContent = 'Copied';
+        setTimeout(() => {
+          copyMsg.textContent = 'Copy Message';
+        }, 1600);
+      });
+      actions.appendChild(copyMsg);
+
+      thread.appendChild(actions);
       thread.scrollTop = thread.scrollHeight;
+      input.focus();
     });
   }
 
@@ -1240,17 +1326,24 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     else if (id === 'settings') buildSettings(body);
     else if (id === 'trash') buildTrash(body);
 
-    win.addEventListener('pointerdown', () => focusWin(id, win));
+    win.addEventListener('pointerdown', (e) => {
+      focusWin(id, win);
+      if (e.target.closest('input, textarea, select, [contenteditable]')) {
+        e.stopPropagation();
+      }
+    });
     win.querySelector('[data-act="close"]').addEventListener('click', (e) => {
       e.stopPropagation();
       win.__cleanup?.();
       win.remove();
       windows.delete(id);
       syncDockDots();
+      syncActiveApp();
     });
     win.querySelector('[data-act="min"]').addEventListener('click', (e) => {
       e.stopPropagation();
       win.classList.add('is-minimized');
+      syncActiveApp();
     });
     win.querySelector('[data-act="max"]').addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1259,8 +1352,9 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
 
     const bar = win.querySelector('.macos__win-titlebar');
     bar.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button') || win.classList.contains('is-max')) return;
+      if (e.target.closest('button, a, input, textarea, select, [contenteditable]') || win.classList.contains('is-max')) return;
       focusWin(id, win);
+      root.classList.add('is-dragging-win');
       const sx = e.clientX;
       const sy = e.clientY;
       const ol = parseFloat(win.style.left) || 0;
@@ -1272,6 +1366,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         win.style.top = `${Math.max(30, Math.min(maxT, ot + (ev.clientY - sy)))}px`;
       };
       const up = () => {
+        root.classList.remove('is-dragging-win');
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
       };
@@ -1299,6 +1394,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     ctxEl.classList.remove('is-open');
     lpEl.classList.remove('is-open');
     syncDockDots();
+    syncActiveApp();
   }
 
   root.addEventListener('pointerdown', () => onScreenInteract?.());
