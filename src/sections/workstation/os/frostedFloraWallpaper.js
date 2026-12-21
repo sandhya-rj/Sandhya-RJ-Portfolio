@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 
 const MAX_WIPES = 1024;
-const REFOG_SECONDS = 42.0;
-const CLEAR_CAP = 0.44;
+const REFOG_SECONDS = 46.0;
+const CLEAR_CAP = 0.38;
 const CELL_SIZE = 12;
+const FLORA_BASE = '/public/assets/wallpapers/flora';
 
+/* ---------------- Shared Vertex Shader ---------------- */
 const QUAD_VERT = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -13,6 +15,259 @@ const QUAD_VERT = /* glsl */ `
   }
 `;
 
+/* ---------------- Live Botanical Garden Layer Shaders ---------------- */
+const GARDEN_BG_FRAG = /* glsl */ `
+  precision highp float;
+  uniform float uTime;
+  uniform vec2 uSize;
+  uniform vec2 uLight;
+  uniform float uLightSize;
+  uniform vec3 uLightCol;
+  uniform vec3 uAir;
+  varying vec2 vUv;
+
+  float hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * vnoise(p);
+      p = p * 2.02 + vec2(13.7, 29.1);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  void main() {
+    float asp = uSize.x / max(uSize.y, 1.0);
+    vec2 p = vec2((vUv.x - uLight.x) * asp, vUv.y - (1.0 - uLight.y));
+    float d2 = dot(p, p);
+    float r = max(uLightSize, 0.1);
+    float lamp = exp(-d2 / (r * r * 1.45));
+    float wide = exp(-d2 / (r * r * 4.8));
+
+    // Deep atmospheric nocturnal conservatory backdrop
+    vec3 base = mix(uAir, uAir + uLightCol * 0.42, wide);
+    base += uLightCol * lamp * 0.72;
+
+    // Subtle upper twilight lift so hanging vines silhouette gently
+    float topGrad = smoothstep(0.45, 1.0, vUv.y);
+    base += uLightCol * topGrad * 0.16;
+
+    // Soft drifting background haze clouds
+    float n1 = fbm(vec2(vUv.x * 2.6 + uTime * 0.018, vUv.y * 1.8 - uTime * 0.008));
+    float n2 = fbm(vec2(vUv.x * 4.2 - uTime * 0.014, vUv.y * 2.8 + 4.1));
+    float haze = smoothstep(0.32, 0.85, n1 * 0.65 + n2 * 0.35);
+    base += mix(uLightCol * 0.25, vec3(0.18, 0.21, 0.30), 0.35) * haze * 0.14;
+
+    gl_FragColor = vec4(base, 1.0);
+  }
+`;
+
+const FLORA_VERT = /* glsl */ `
+  uniform vec2 uAt;      // anchor position in screen pixels (bottom-left origin)
+  uniform vec2 uSizePx;  // quad width, height in screen pixels
+  uniform vec2 uHold;    // pivot uv (x, y)
+  uniform float uHang;   // 1.0 hanging from top, 0.0 rooted from bottom
+  uniform float uRot;    // base tilt radians
+  uniform float uFlip;   // 1.0 or -1.0
+  uniform float uSway;   // wind sway offset ratio
+  uniform vec2 uView;    // viewport width, height in pixels
+  varying vec2 vUv;
+  varying float vT;
+
+  void main() {
+    vUv = uv;
+    float v = 1.0 - uv.y;
+    vec2 l = vec2((uv.x - uHold.x) * uSizePx.x * uFlip, (uv.y - uHold.y) * uSizePx.y);
+    float t = uHang > 0.5
+      ? clamp(v / max(uHold.y, 0.25), 0.0, 1.0)
+      : clamp(uv.y / max(1.0 - uHold.y, 0.25), 0.0, 1.0);
+    vT = t;
+
+    float len = uSizePx.y * 0.85;
+    float bend = uHang > 0.5 ? t * (0.55 + 0.45 * t) : t * t;
+    l.x += uSway * len * bend;
+
+    float c = cos(uRot);
+    float s = sin(uRot);
+    vec2 p = uAt + vec2(c * l.x - s * l.y, s * l.x + c * l.y);
+    vec2 clip = (p / uView) * 2.0 - 1.0;
+    gl_Position = vec4(clip, 0.0, 1.0);
+  }
+`;
+
+const FLORA_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D uMap;
+  uniform vec3 uTint;
+  uniform float uAlpha;
+  uniform float uMute;
+  uniform float uPale;
+  uniform vec3 uAir;
+  uniform float uGlowAmt;
+  uniform vec3 uLightCol;
+  varying vec2 vUv;
+  varying float vT;
+
+  void main() {
+    vec4 c = texture2D(uMap, vUv);
+    if (c.a < 0.015) discard;
+    vec3 rgb = c.rgb * uTint;
+    float lum = dot(rgb, vec3(0.299, 0.587, 0.114));
+    rgb = mix(rgb, vec3(lum), uMute);
+    // Subtle translucent rim/backlight lift through petals
+    rgb += uLightCol * (0.14 + 0.18 * vT) * uGlowAmt * (0.3 + lum);
+    rgb = mix(rgb, uAir, uPale);
+    gl_FragColor = vec4(rgb, c.a * uAlpha);
+  }
+`;
+
+const GARDEN_MIST_FRAG = /* glsl */ `
+  precision highp float;
+  uniform float uTime;
+  uniform vec2 uSize;
+  uniform vec3 uMistCol;
+  uniform float uOpacity;
+  varying vec2 vUv;
+
+  float hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * vnoise(p);
+      p = p * 2.03 + vec2(11.3, 19.7);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  void main() {
+    float asp = uSize.x / max(uSize.y, 1.0);
+    vec2 q = vec2(vUv.x * asp, vUv.y);
+    float n1 = fbm(q * vec2(1.5, 2.2) + vec2(uTime * 0.032, -uTime * 0.006));
+    float n2 = fbm(q * vec2(2.7, 3.1) - vec2(uTime * 0.022, 2.4));
+    float lowMask = smoothstep(0.66, 0.04, vUv.y);
+    float a = smoothstep(0.30, 0.80, n1 * 0.62 + n2 * 0.38) * lowMask * uOpacity;
+    if (a < 0.004) discard;
+    gl_FragColor = vec4(uMistCol, a);
+  }
+`;
+
+const BOKEH_VERT = /* glsl */ `
+  uniform vec2 uPos;
+  uniform float uRadius;
+  uniform vec2 uView;
+  varying vec2 vL;
+  void main() {
+    vL = (uv - 0.5) * 2.0;
+    vec2 px = uPos + vL * uRadius;
+    vec2 clip = (px / uView) * 2.0 - 1.0;
+    gl_Position = vec4(clip, 0.0, 1.0);
+  }
+`;
+
+const BOKEH_FRAG = /* glsl */ `
+  precision highp float;
+  uniform vec3 uColor;
+  uniform float uAlpha;
+  varying vec2 vL;
+  void main() {
+    float d = length(vL);
+    if (d > 1.0) discard;
+    float core = exp(-d * d * 9.5);
+    float halo = pow(max(0.0, 1.0 - d), 2.4) * 0.55;
+    vec3 c = uColor * (core * 1.45 + halo);
+    gl_FragColor = vec4(c * uAlpha, 0.0);
+  }
+`;
+
+const WING_VERT = /* glsl */ `
+  uniform vec2 uPos;
+  uniform float uScale;
+  uniform float uFlap;
+  uniform float uRot;
+  uniform vec2 uView;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vec2 l = (uv - 0.5) * vec2(uScale * uFlap, uScale);
+    float c = cos(uRot);
+    float s = sin(uRot);
+    vec2 px = uPos + vec2(c * l.x - s * l.y, s * l.x + c * l.y);
+    vec2 clip = (px / uView) * 2.0 - 1.0;
+    gl_Position = vec4(clip, 0.0, 1.0);
+  }
+`;
+
+const WING_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D uMap;
+  uniform float uAlpha;
+  uniform vec3 uTint;
+  varying vec2 vUv;
+  void main() {
+    vec4 c = texture2D(uMap, vUv);
+    if (c.a < 0.02) discard;
+    gl_FragColor = vec4(c.rgb * uTint, c.a * uAlpha);
+  }
+`;
+
+/* ---------------- Separable Blur Pass for Live Foggy Backdrop ---------------- */
+const BLUR_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D uTex;
+  uniform vec2 uDir;
+  varying vec2 vUv;
+  void main() {
+    vec3 c = vec3(0.0);
+    c += texture2D(uTex, vUv - uDir * 4.0).rgb * 0.051;
+    c += texture2D(uTex, vUv - uDir * 3.0).rgb * 0.0918;
+    c += texture2D(uTex, vUv - uDir * 2.0).rgb * 0.12245;
+    c += texture2D(uTex, vUv - uDir * 1.0).rgb * 0.1531;
+    c += texture2D(uTex, vUv).rgb * 0.1633;
+    c += texture2D(uTex, vUv + uDir * 1.0).rgb * 0.1531;
+    c += texture2D(uTex, vUv + uDir * 2.0).rgb * 0.12245;
+    c += texture2D(uTex, vUv + uDir * 3.0).rgb * 0.0918;
+    c += texture2D(uTex, vUv + uDir * 4.0).rgb * 0.051;
+    gl_FragColor = vec4(c, 1.0);
+  }
+`;
+
+/* ---------------- Wipe-Trail FBO Shaders ---------------- */
 const DECAY_FRAG = /* glsl */ `
   uniform float uStep;
   void main() {
@@ -52,12 +307,14 @@ const WIPE_FRAG = /* glsl */ `
     vec2 d = vSeg.zw - a;
     float t = clamp(dot(vPx - a, d) / max(dot(d, d), 1e-6), 0.0, 1.0);
     float dist = length(vPx - a - d * t);
-    float cov = 1.0 - smoothstep(vWipe.x - 10.0, vWipe.x + 2.0, dist);
+    float feather = max(10.0, vWipe.x * 0.68);
+    float cov = 1.0 - smoothstep(vWipe.x - feather, vWipe.x + 3.0, dist);
     if (cov <= 0.0) discard;
     gl_FragColor = vec4(vWipe.y, vWipe.z, vWipe.w, cov);
   }
 `;
 
+/* ---------------- Condensation Glass Composite Shader ---------------- */
 const GLASS_FRAG = /* glsl */ `
   precision highp float;
 
@@ -100,7 +357,7 @@ const GLASS_FRAG = /* glsl */ `
   varying vec2 vUv;
 
   #define FOG_R(p) (texture2D(uFog, (p)).r - uFogOwed)
-  #define WET 1.85
+  #define WET 1.82
   const float EPS = 0.55;
 
   float hash(vec2 p) {
@@ -111,12 +368,6 @@ const GLASS_FRAG = /* glsl */ `
 
   float h21(vec2 c) {
     return hash(c * 0.0731 + 0.37);
-  }
-
-  vec2 hash22(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.103, 0.0973));
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.xx + p3.yz) * p3.zy);
   }
 
   vec3 N13(float p) {
@@ -147,15 +398,6 @@ const GLASS_FRAG = /* glsl */ `
     return v;
   }
 
-  vec2 coverUv(vec2 uv) {
-    float screenAsp = uSize.x / max(uSize.y, 1.0);
-    float texAsp = uTexSize.x / max(uTexSize.y, 1.0);
-    vec2 scale = screenAsp > texAsp
-      ? vec2(1.0, texAsp / screenAsp)
-      : vec2(screenAsp / texAsp, 1.0);
-    return (uv - 0.5) * scale + 0.5;
-  }
-
   float backLight(vec2 uv) {
     vec2 d = (uv - uLight) * vec2(uSize.x / max(uSize.y, 1.0), 1.0);
     return exp(-dot(d, d) / (uLightSize * uLightSize));
@@ -163,9 +405,9 @@ const GLASS_FRAG = /* glsl */ `
 
   float humidity(vec2 uv) {
     float p = fbm(uv * vec2(2.4, 1.6) + uSeedOff);
-    float edgeBoost = smoothstep(0.45, 0.95, length((uv - 0.5) * vec2(1.6, 1.8)));
-    float h = 1.0 - 0.24 * (1.0 - smoothstep(0.28, 0.74, p));
-    h *= 0.92 + 0.14 * edgeBoost;
+    float edgeBoost = smoothstep(0.45, 0.96, length((uv - 0.5) * vec2(1.6, 1.7)));
+    float h = 1.0 - 0.26 * (1.0 - smoothstep(0.24, 0.72, p));
+    h *= 0.90 + 0.16 * edgeBoost;
     return uHumid * h;
   }
 
@@ -249,7 +491,7 @@ const GLASS_FRAG = /* glsl */ `
     vec2 c = floor(px / cell + uSeedOff * 3.0);
     if (h21(c + 211.0) > uBeadShare) return;
     vec3 n = N13(c.x * 107.45 + c.y * 3543.654);
-    float r = uBeadSize * (0.3 + 0.7 * n.z * n.z) * smoothstep(0.2, 1.05, mist);
+    float r = uBeadSize * (0.3 + 0.7 * n.z * n.z) * smoothstep(0.2, 1.1, mist);
     if (r < 0.3) return;
     vec2 o = (c + 0.5 + (n.xy - 0.5) * 0.4 - uSeedOff * 3.0) * cell;
     float v = cone(px - o, r);
@@ -283,38 +525,67 @@ const GLASS_FRAG = /* glsl */ `
   }
 
   vec3 dropLight(vec3 col, vec2 n, float h, float m, float rad) {
-    col *= 1.0 - uRim * m * smoothstep(0.5, 1.0, length(n)) * 0.62 * smoothstep(1.2, 4.0, rad);
+    col *= 1.0 - uRim * m * smoothstep(0.5, 1.0, length(n)) * 0.65 * smoothstep(1.2, 4.0, rad);
     vec3 n3 = normalize(vec3(n * 1.5, max(h, 0.04)));
-    float spec = pow(max(dot(n3, normalize(vec3(-0.42, -0.62, 0.9))), 0.0), 40.0);
-    return col + uShine * m * spec;
+    float spec1 = pow(max(dot(n3, normalize(vec3(-0.42, -0.62, 0.9))), 0.0), 40.0);
+    float spec2 = pow(max(dot(n3, normalize(vec3(0.52, 0.34, 0.78))), 0.0), 18.0) * 0.26;
+    return col + uShine * m * (spec1 + spec2);
+  }
+
+  vec2 coverUv(vec2 uv) {
+    float screenAsp = uSize.x / max(uSize.y, 1.0);
+    float texAsp = uTexSize.x / max(uTexSize.y, 1.0);
+    vec2 scale = screenAsp > texAsp
+      ? vec2(1.0, texAsp / screenAsp)
+      : vec2(screenAsp / texAsp, 1.0);
+    return (uv - 0.5) * scale + 0.5;
+  }
+
+  void deepFog(vec2 uv, float radiusPx, out vec3 nearCol, out vec3 wideCol) {
+    vec2 pxStep = radiusPx / max(uSize, vec2(1.0));
+    nearCol = vec3(0.0);
+    wideCol = vec3(0.0);
+    for (int i = 0; i < 16; i++) {
+      float fi = float(i);
+      float r = sqrt((fi + 0.5) / 16.0);
+      float a = fi * 2.3999632;
+      vec2 off = vec2(cos(a), sin(a)) * r * pxStep;
+      vec3 s = texture2D(uFloraFog, clamp(uv + off, 0.002, 0.998)).rgb;
+      if (i < 8) nearCol += s;
+      wideCol += s;
+    }
+    nearCol /= 8.0;
+    wideCol /= 16.0;
   }
 
   void main() {
-    vec2 uv = vec2(vUv.x, 1.0 - vUv.y); // top-down screen UV
-    vec2 px = uv * uSize;
-    vec4 glass = texture2D(uFog, vec2(uv.x, 1.0 - uv.y));
+    vec2 uv = vUv;
+    vec2 px = vec2(uv.x, 1.0 - uv.y) * uSize;
+    vec2 fogUv = vec2(uv.x, uv.y);
+
+    vec4 glass = texture2D(uFog, fogUv);
     float cleared = clamp(glass.r - uFogOwed, 0.0, 1.0);
 
-    // 6-tap organic misty edge regrowth so wiped trails close softly with noise
+    // 6-tap organic misty edge regrowth
     if (uMistRegrow > 0.0 && cleared > 0.01) {
       float wide = 0.0;
       for (int i = 0; i < 6; i++) {
         float a = float(i) * 1.0471976 + 0.5;
-        wide += FOG_R(vec2(uv.x, 1.0 - uv.y) + vec2(cos(a), sin(a)) * uMistReach / uSize);
+        wide += FOG_R(fogUv + vec2(cos(a), sin(a)) * uMistReach / uSize);
       }
       wide = clamp(wide / 6.0, 0.0, 1.0);
-      float rag = vnoise(px / 6.0) * 0.6 + vnoise(px / 2.1) * 0.4;
+      float rag = vnoise(px / 5.0) * 0.6 + vnoise(px / 1.7) * 0.4;
       float eff = min(cleared, wide) - 0.22 * (rag - 0.5) * (1.0 - cleared);
-      cleared = clamp(mix(cleared, eff, uMistRegrow * smoothstep(0.94, 0.70, cleared)), 0.0, 1.0);
+      cleared = clamp(mix(cleared, eff, uMistRegrow * smoothstep(0.93, 0.72, cleared)), 0.0, 1.0);
     }
 
-    float mist = humidity(uv) * smoothstep(0.28, 1.0, 1.0 - cleared);
+    float mist = humidity(vec2(uv.x, 1.0 - uv.y)) * smoothstep(0.28, 1.0, 1.0 - cleared);
 
     vec3 f = vec3(0.0);
     vec2 w = vec2(0.0);
     float track = 0.0;
     runLayer(px, 1.0, 0.0, f, w, track);
-    runLayer(px, 0.56, 17.0, f, w, track);
+    runLayer(px, 0.54, 17.0, f, w, track);
     mist *= 1.0 - track * 0.92;
     beadLayer(px, mist * WET, f, w);
 
@@ -324,6 +595,7 @@ const GLASS_FRAG = /* glsl */ `
     breath(px, mist * WET, h, n, rad);
     float m = rad > 0.0 ? clamp((1.0 - length(n)) * rad * 1.6, 0.0, 1.0) : 0.0;
     float caustic = 0.0;
+
     if (f.x > 0.25) {
       vec2 grad = (f.yz - f.x) / EPS;
       float gl = length(grad);
@@ -339,56 +611,50 @@ const GLASS_FRAG = /* glsl */ `
       }
     }
 
-    // Subtle living drift across the glass plane
+    // Subtle organic glass waviness
     vec2 wv = vec2(
       vnoise(uv * 3.0 + vec2(uTime * 0.05, 3.1)),
       vnoise(uv * 3.0 + vec2(7.7, uTime * 0.04))
     ) - 0.5;
-    vec2 gUv = vUv + wv * uWaver / uSize;
+    vec2 g = uv + wv * uWaver / uSize;
 
-    // Sample sharp botanical layer (with lens refraction under droplets) & blurred mist layer
-    vec2 refractOff = vec2(-n.x, n.y) * m * min(uLensPx, rad * 2.5) / uSize;
-    vec3 clearCol = texture2D(uFlora, clamp(coverUv(gUv + refractOff), 0.001, 0.999)).rgb;
+    // Sample live sharp garden with aspect-preserving cover UV + droplet refraction
+    vec2 refrUv = clamp(coverUv(g - n * m * min(uLensPx, rad * 2.5) / uSize), 0.002, 0.998);
+    vec3 clearCol = texture2D(uFlora, refrUv).rgb;
 
-    // Multi-tap golden-angle soft scatter over pre-blurred botanical texture
-    vec3 spreadCol = texture2D(uFloraFog, clamp(coverUv(gUv), 0.001, 0.999)).rgb;
-    vec2 asp = vec2(uSize.y / max(uSize.x, 1.0), 1.0);
-    float a0 = hash22(px + 7.7).x * 6.2831853;
-    for (int i = 0; i < 6; i++) {
-      float fi = float(i) + 0.5;
-      float a = a0 + fi * 2.3999632;
-      vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / 6.0) * 0.012 * asp;
-      spreadCol += texture2D(uFloraFog, clamp(coverUv(gUv + o), 0.001, 0.999)).rgb;
-    }
-    spreadCol /= 7.0;
+    // Multi-tap deep fog blur directly over live blurred garden target
+    float fog0 = (1.0 - exp(-mist * uDensity * 2.8)) * (1.0 - m * uDropClear);
+    vec3 nearFog, wideFog;
+    deepFog(coverUv(g), 11.0 * (0.45 + 0.55 * fog0), nearFog, wideFog);
+    vec3 spreadCol = mix(nearFog, wideFog, 0.62);
 
-    float fog0 = (1.0 - exp(-mist * uDensity * 2.35)) * (1.0 - m * uDropClear);
-    // Keep wiped regions crystal-sharp; misty regions soft & dreamlike
-    vec3 col = mix(clearCol, spreadCol, fog0);
+    vec3 col = mix(clearCol, spreadCol, fog0 * (1.0 - cleared * 0.95));
 
-    // Cool glacial frost veil with backlit glow behind the lotus & peonies
-    float bl = backLight(uv);
-    vec3 veil = uVeilCol * (0.76 + uGlow * bl * uLightTint);
-    col = mix(col, veil, fog0 * uVeil);
+    // Subtle atmospheric veil lifted lightly so dark zones stay rich & blooms luminous
+    vec3 veil = uVeilCol * (0.95 + uGlow * backLight(vec2(uv.x, 1.0 - uv.y)) * uLightTint * 2.8);
+    col = mix(col, veil, fog0 * (1.0 - cleared * 0.94) * uVeil);
 
-    // Anisotropic wet wipe streaks aligned to pointer drag direction
+    // Delicate hairline glossy wipe streaks aligned with stroke direction
     if (cleared > 0.02 && uStreak > 0.0) {
-      float ang = 0.5 * atan(glass.b, glass.g);
-      vec2 dir = vec2(cos(ang), sin(ang));
+      float a = 0.5 * atan(glass.b, glass.g);
+      vec2 dir = vec2(cos(a), sin(a));
       float st = vnoise(vec2(
-        mod(dot(px, vec2(-dir.y, dir.x)) * 0.42, 289.0),
-        mod(dot(px, dir) * 0.018, 289.0)
+        mod(dot(px, vec2(-dir.y, dir.x)) * 0.58, 289.0),
+        mod(dot(px, dir) * 0.016, 289.0)
       ));
-      col = mix(col, veil, uStreak * cleared * smoothstep(0.52, 0.86, st) * 0.24);
+      float edgeGlow = smoothstep(0.04, 0.34, cleared) * smoothstep(0.92, 0.38, cleared);
+      col = mix(col, veil * 1.65 + vec3(0.11, 0.14, 0.20), uStreak * cleared * smoothstep(0.42, 0.84, st) * 0.36);
+      col += vec3(0.08, 0.10, 0.15) * edgeGlow * 0.28;
     }
 
-    // Gentle crisp caustics & specular glint inside droplets
-    col += uCaustic * caustic * vec3(0.75, 0.88, 1.0) * 0.34;
+    // Crisp droplet refraction caustics and dual specular highlights
+    col += uCaustic * caustic * vec3(0.30, 0.34, 0.42);
     col = dropLight(col, n, h, m, rad);
 
-    // Subtle cool arctic vignette for menu-bar & desktop-icon legibility
-    float topBarShade = (1.0 - smoothstep(0.0, 0.14, uv.y)) * 0.06;
-    col = mix(col, vec3(0.055, 0.115, 0.205), topBarShade);
+    // Gentle edge vignette only (zero black scalloped border!)
+    vec2 vc = (uv - 0.5) * vec2(1.0, 1.08);
+    float vig = 1.0 - smoothstep(0.48, 0.96, dot(vc, vc) * 1.12) * 0.22;
+    col *= vig;
 
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
@@ -397,10 +663,46 @@ const GLASS_FRAG = /* glsl */ `
 function pointToSegDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax;
   const dy = by - ay;
-  const len2 = dx * dx + dy * dy;
-  const t = len2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
-  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+  const lenSq = dx * dx + dy * dy;
+  const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq)) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
+
+/* ---------------- Widescreen Botanical Garden Composition ---------------- */
+// Normalized coordinates: x in [0..1], y in [0..1] (0 = bottom, 1 = top)
+// zOrder: low = deep background, high = hero foreground
+const GARDEN_LAYOUT = [
+  // Deep ferns, palms & moss anchors (framing the full widescreen height)
+  { file: 'flora-19.webp', x: 0.06, y: -0.06, h: 1.12, hold: [0.5, 0.04], hang: 0, rot: 0.09, flip: 1, mute: 0.26, alpha: 0.90, tint: '#96a8c0', swayAmp: 0.026, swayFreq: 0.25, phase: 0.4, glow: 0.38 },
+  { file: 'flora-19.webp', x: 0.94, y: -0.06, h: 1.14, hold: [0.5, 0.04], hang: 0, rot: -0.10, flip: -1, mute: 0.28, alpha: 0.88, tint: '#90a2ba', swayAmp: 0.024, swayFreq: 0.23, phase: 1.9, glow: 0.36 },
+  { file: 'flora-18.webp', x: 0.24, y: -0.04, h: 0.74, hold: [0.5, 0.06], hang: 0, rot: -0.05, flip: 1, mute: 0.22, alpha: 0.88, tint: '#9eb2bc', swayAmp: 0.032, swayFreq: 0.30, phase: 0.9, glow: 0.30 },
+  { file: 'flora-17.webp', x: 0.76, y: -0.05, h: 0.72, hold: [0.5, 0.08], hang: 0, rot: 0.04, flip: -1, mute: 0.24, alpha: 0.88, tint: '#94abb2', swayAmp: 0.030, swayFreq: 0.28, phase: 2.3, glow: 0.28 },
+  { file: 'flora-20.webp', x: 0.16, y: -0.02, h: 0.38, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.30, alpha: 0.90, tint: '#849486', swayAmp: 0.008, swayFreq: 0.18, phase: 0.2, glow: 0.14 },
+  { file: 'flora-21.webp', x: 0.50, y: -0.02, h: 0.28, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.32, alpha: 0.86, tint: '#798b7e', swayAmp: 0.006, swayFreq: 0.16, phase: 1.1, glow: 0.16 },
+  { file: 'flora-20.webp', x: 0.86, y: -0.03, h: 0.36, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: -1, mute: 0.30, alpha: 0.88, tint: '#7c8e82', swayAmp: 0.007, swayFreq: 0.17, phase: 2.7, glow: 0.14 },
+
+  // Mid-ground lush flower bunches filling the horizon & upper third
+  { file: 'flora-10.webp', x: 0.18, y: -0.04, h: 1.02, hold: [0.5, 0.05], hang: 0, rot: 0.05, flip: 1, mute: 0.12, alpha: 0.96, tint: '#d4dcf6', swayAmp: 0.034, swayFreq: 0.33, phase: 1.5, glow: 0.52 },
+  { file: 'flora-06.webp', x: 0.68, y: -0.04, h: 0.84, hold: [0.5, 0.05], hang: 0, rot: -0.03, flip: 1, mute: 0.10, alpha: 0.97, tint: '#d6e0fc', swayAmp: 0.024, swayFreq: 0.27, phase: 0.7, glow: 0.56 },
+  { file: 'flora-11.webp', x: 0.34, y: -0.04, h: 0.92, hold: [0.5, 0.04], hang: 0, rot: 0.02, flip: 1, mute: 0.14, alpha: 0.95, tint: '#ddd4ea', swayAmp: 0.038, swayFreq: 0.37, phase: 2.8, glow: 0.50 },
+  { file: 'flora-09.webp', x: 0.83, y: -0.04, h: 0.94, hold: [0.5, 0.05], hang: 0, rot: -0.06, flip: -1, mute: 0.12, alpha: 0.95, tint: '#e8deee', swayAmp: 0.033, swayFreq: 0.32, phase: 0.1, glow: 0.46 },
+  { file: 'flora-07.webp', x: 0.45, y: -0.04, h: 1.06, hold: [0.5, 0.05], hang: 0, rot: -0.03, flip: 1, mute: 0.08, alpha: 0.98, tint: '#f6f2fa', swayAmp: 0.030, swayFreq: 0.28, phase: 1.2, glow: 0.64 },
+  { file: 'flora-08.webp', x: 0.60, y: -0.04, h: 0.92, hold: [0.5, 0.06], hang: 0, rot: 0.04, flip: -1, mute: 0.10, alpha: 0.97, tint: '#eee8f0', swayAmp: 0.026, swayFreq: 0.31, phase: 3.3, glow: 0.55 },
+  { file: 'flora-12.webp', x: 0.11, y: -0.04, h: 0.88, hold: [0.5, 0.04], hang: 0, rot: 0.09, flip: 1, mute: 0.10, alpha: 0.95, tint: '#f4e2ec', swayAmp: 0.036, swayFreq: 0.34, phase: 2.0, glow: 0.50 },
+
+  // Hanging top-canopy floral curtains (graceful downward sway)
+  { file: 'flora-13.webp', x: 0.22, y: 1.04, h: 0.72, hold: [0.5, 0.94], hang: 1, rot: 0.03, flip: 1, mute: 0.12, alpha: 0.92, tint: '#e4dcf8', swayAmp: 0.042, swayFreq: 0.29, phase: 0.6, glow: 0.44 },
+  { file: 'flora-16.webp', x: 0.44, y: 1.04, h: 0.64, hold: [0.5, 0.94], hang: 1, rot: -0.02, flip: 1, mute: 0.06, alpha: 0.96, tint: '#faf4f6', swayAmp: 0.046, swayFreq: 0.32, phase: 1.8, glow: 0.52 },
+  { file: 'flora-14.webp', x: 0.64, y: 1.04, h: 0.68, hold: [0.5, 0.94], hang: 1, rot: 0.02, flip: -1, mute: 0.10, alpha: 0.90, tint: '#f4dee9', swayAmp: 0.050, swayFreq: 0.27, phase: 2.9, glow: 0.46 },
+  { file: 'flora-15.webp', x: 0.84, y: 1.04, h: 0.66, hold: [0.5, 0.94], hang: 1, rot: -0.04, flip: 1, mute: 0.12, alpha: 0.92, tint: '#d4e4fc', swayAmp: 0.044, swayFreq: 0.30, phase: 0.3, glow: 0.40 },
+
+  // Hero luminous cream/white/blush foreground blooms (fill the center wipe zone!)
+  { file: 'flora-03.webp', x: 0.29, y: -0.04, h: 1.02, hold: [0.5, 0.04], hang: 0, rot: -0.04, flip: 1, mute: 0.05, alpha: 0.99, tint: '#faf6fc', swayAmp: 0.040, swayFreq: 0.35, phase: 1.1, glow: 0.72 },
+  { file: 'flora-01.webp', x: 0.50, y: -0.02, h: 1.06, hold: [0.5, 0.04], hang: 0, rot: 0.02, flip: 1, mute: 0.04, alpha: 1.00, tint: '#fff5f7', swayAmp: 0.028, swayFreq: 0.28, phase: 0.5, glow: 0.78 },
+  { file: 'flora-02.webp', x: 0.71, y: -0.02, h: 1.02, hold: [0.5, 0.04], hang: 0, rot: -0.05, flip: -1, mute: 0.04, alpha: 0.99, tint: '#fff9f2', swayAmp: 0.032, swayFreq: 0.30, phase: 2.2, glow: 0.74 },
+  { file: 'flora-04.webp', x: 0.39, y: -0.02, h: 0.92, hold: [0.5, 0.04], hang: 0, rot: 0.08, flip: 1, mute: 0.05, alpha: 0.99, tint: '#fff0f5', swayAmp: 0.034, swayFreq: 0.32, phase: 3.1, glow: 0.68 },
+  { file: 'flora-05.webp', x: 0.62, y: -0.02, h: 0.78, hold: [0.5, 0.05], hang: 0, rot: -0.10, flip: 1, mute: 0.04, alpha: 0.99, tint: '#fffaf0', swayAmp: 0.038, swayFreq: 0.34, phase: 1.7, glow: 0.70 },
+];
 
 export function createFrostedFloraWallpaper(container, options = {}) {
   const canvas = document.createElement('canvas');
@@ -413,27 +715,32 @@ export function createFrostedFloraWallpaper(container, options = {}) {
 
   let width = Math.max(2, container.clientWidth || 1280);
   let height = Math.max(2, container.clientHeight || 720);
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
-  let renderer;
+  // Offscreen live garden resolution (crisp yet GPU-light inside CSS3D)
+  const gardenW = 960;
+  const gardenH = 540;
+  const blurW = 240;
+  const blurH = 135;
+
+  let renderer = null;
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      alpha: false,
       antialias: false,
-      depth: false,
-      stencil: false,
+      alpha: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
     });
   } catch {
-    // Graceful static CSS fallback if WebGL is unavailable
-    canvas.style.display = 'none';
+    canvas.style.background =
+      'radial-gradient(ellipse 68% 60% at 50% 68%, rgba(44, 58, 128, 0.55) 0%, transparent 65%), #060912';
     return {
       element: canvas,
       pause() {},
       resume() {},
-      setActive() {},
+      setActive(active) {
+        canvas.style.display = active ? 'block' : 'none';
+      },
       resize() {},
       wipeAt() {},
       resetFog() {},
@@ -441,49 +748,265 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     };
   }
 
-  renderer.setPixelRatio(dpr);
+  renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.autoClear = true;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  // Placeholder 2x2 textures until WebP assets finish loading
-  const makePlaceholder = (r, g, b) => {
-    const data = new Uint8Array([r, g, b, 255, r, g, b, 255, r, g, b, 255, r, g, b, 255]);
-    const tex = new THREE.DataTexture(data, 2, 2, THREE.RGBAFormat);
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.needsUpdate = true;
-    return tex;
+  // Render targets: live sharp garden, ping-pong blur for foggy layer, 8-bit wipe trail
+  const rtOpts = {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    type: THREE.UnsignedByteType,
+    depthBuffer: false,
+    stencilBuffer: false,
   };
-
-  let floraTex = makePlaceholder(22, 46, 82);
-  let floraFogTex = makePlaceholder(108, 152, 198);
-
+  const gardenRT = new THREE.WebGLRenderTarget(gardenW, gardenH, rtOpts);
+  const blurART = new THREE.WebGLRenderTarget(blurW, blurH, rtOpts);
+  const blurBRT = new THREE.WebGLRenderTarget(blurW, blurH, rtOpts);
   const fogTarget = new THREE.WebGLRenderTarget(
     Math.max(2, Math.round(width * 0.5)),
     Math.max(2, Math.round(height * 0.5)),
-    {
-      type: THREE.UnsignedByteType,
-      depthBuffer: false,
-      stencilBuffer: false,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      generateMipmaps: false,
-    }
+    rtOpts
   );
 
-  // Persistent wipe simulation grid for clear-cap acceleration
-  let gw = Math.max(2, Math.ceil(width / CELL_SIZE));
-  let gh = Math.max(2, Math.ceil(height / CELL_SIZE));
+  /* ---------- Live Botanical Garden Scene ---------- */
+  const gardenScene = new THREE.Scene();
+  const gardenCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  const bgMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uSize: { value: new THREE.Vector2(gardenW, gardenH) },
+      uLight: { value: new THREE.Vector2(0.5, 0.78) },
+      uLightSize: { value: 0.42 },
+      uLightCol: { value: new THREE.Color('#222d81') },
+      uAir: { value: new THREE.Color('#020308') },
+    },
+    vertexShader: QUAD_VERT,
+    fragmentShader: GARDEN_BG_FRAG,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const bgMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat);
+  bgMesh.renderOrder = -10;
+  bgMesh.frustumCulled = false;
+  gardenScene.add(bgMesh);
+
+  // Drifting low atmospheric mist
+  const mistMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uSize: { value: new THREE.Vector2(gardenW, gardenH) },
+      uMistCol: { value: new THREE.Color('#2a314c') },
+      uOpacity: { value: 0.28 },
+    },
+    vertexShader: QUAD_VERT,
+    fragmentShader: GARDEN_MIST_FRAG,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const mistMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mistMat);
+  mistMesh.renderOrder = 15;
+  mistMesh.frustumCulled = false;
+  gardenScene.add(mistMesh);
+
+  // Shared 1x1 unit quad with bottom-left UVs
+  const floraGeo = new THREE.PlaneGeometry(1, 1);
+  // Shift geometry so uv (0..1) maps cleanly to (0..1) in vertex shader
+  const floraMeshes = [];
+  const texCache = new Map();
+  const loader = new THREE.TextureLoader();
+
+  const makeFallbackTex = () => {
+    const data = new Uint8Array([0, 0, 0, 0]);
+    const t = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+    t.needsUpdate = true;
+    return t;
+  };
+  const emptyTex = makeFallbackTex();
+
+  const loadTex = (file, cb) => {
+    const existing = texCache.get(file);
+    if (existing) {
+      if (existing.loaded) cb(existing.tex);
+      else existing.cbs.push(cb);
+      return;
+    }
+    const entry = { tex: emptyTex, loaded: false, cbs: [cb] };
+    texCache.set(file, entry);
+    loader.load(
+      `${FLORA_BASE}/${file}`,
+      (tex) => {
+        if (disposed) {
+          tex.dispose();
+          return;
+        }
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.wrapS = THREE.ClampToEdgeWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.generateMipmaps = false;
+        tex.colorSpace = THREE.NoColorSpace;
+        entry.tex = tex;
+        entry.loaded = true;
+        for (const fn of entry.cbs) fn(tex);
+        entry.cbs.length = 0;
+      },
+      undefined,
+      () => {
+        entry.loaded = true;
+        entry.cbs.length = 0;
+      }
+    );
+  };
+
+  GARDEN_LAYOUT.forEach((spec, idx) => {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: emptyTex },
+        uAt: { value: new THREE.Vector2(spec.x * gardenW, spec.y * gardenH) },
+        uSizePx: { value: new THREE.Vector2(spec.h * gardenH * 0.72, spec.h * gardenH) },
+        uHold: { value: new THREE.Vector2(spec.hold[0], spec.hold[1]) },
+        uHang: { value: spec.hang },
+        uRot: { value: spec.rot },
+        uFlip: { value: spec.flip },
+        uSway: { value: 0 },
+        uView: { value: new THREE.Vector2(gardenW, gardenH) },
+        uTint: { value: new THREE.Color(spec.tint) },
+        uAlpha: { value: spec.alpha },
+        uMute: { value: spec.mute },
+        uPale: { value: 0.06 },
+        uAir: { value: new THREE.Color('#020308') },
+        uGlowAmt: { value: spec.glow },
+        uLightCol: { value: new THREE.Color('#3b4db8') },
+      },
+      vertexShader: FLORA_VERT,
+      fragmentShader: FLORA_FRAG,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(floraGeo, mat);
+    mesh.renderOrder = idx < 7 ? 2 + idx : idx < 14 ? 10 + idx : idx < 18 ? 22 + idx : 30 + idx;
+    mesh.frustumCulled = false;
+    gardenScene.add(mesh);
+    floraMeshes.push({ mesh, mat, spec });
+
+    loadTex(spec.file, (tex) => {
+      mat.uniforms.uMap.value = tex;
+      const img = tex.image;
+      if (img?.width && img?.height) {
+        const aspect = img.width / img.height;
+        const hPx = spec.h * gardenH;
+        mat.uniforms.uSizePx.value.set(hPx * aspect, hPx);
+      }
+    });
+  });
+
+  // 12 twinkling drifting bokeh firefly lights
+  const bokehQuad = new THREE.PlaneGeometry(2, 2);
+  const bokehItems = [];
+  for (let i = 0; i < 12; i++) {
+    const seed = (i * 0.6180339) % 1;
+    const bx = 0.08 + ((i * 0.371 + 0.11) % 0.84);
+    const by = 0.16 + ((i * 0.537 + 0.19) % 0.68);
+    const radius = 14 + (i % 4) * 9;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uPos: { value: new THREE.Vector2(bx * gardenW, by * gardenH) },
+        uRadius: { value: radius },
+        uView: { value: new THREE.Vector2(gardenW, gardenH) },
+        uColor: { value: new THREE.Color(i % 3 === 0 ? '#dbe8ff' : '#fff6ea') },
+        uAlpha: { value: 0.45 },
+      },
+      vertexShader: BOKEH_VERT,
+      fragmentShader: BOKEH_FRAG,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(bokehQuad, mat);
+    mesh.renderOrder = 48;
+    mesh.frustumCulled = false;
+    gardenScene.add(mesh);
+    bokehItems.push({
+      mat,
+      bx,
+      by,
+      speedX: 0.12 + seed * 0.16,
+      speedY: 0.16 + ((i * 0.29) % 0.18),
+      driftX: 0.025 + (i % 3) * 0.015,
+      driftY: 0.02 + (i % 2) * 0.015,
+      twinkleSpeed: 0.55 + seed * 0.85,
+      phase: i * 1.41,
+    });
+  }
+
+  // 2 live fluttering butterflies
+  const wingSpecs = [
+    { file: 'wing-01.webp', size: 62, tint: '#e4eeff', speed: 0.22, cx: 0.42, cy: 0.56, rx: 0.26, ry: 0.18, phase: 0.4, flapFreq: 7.4 },
+    { file: 'wing-02.webp', size: 58, tint: '#d4e2f8', speed: 0.17, cx: 0.62, cy: 0.48, rx: 0.24, ry: 0.16, phase: 2.8, flapFreq: 6.1 },
+  ];
+  const wingItems = wingSpecs.map((ws) => {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: emptyTex },
+        uPos: { value: new THREE.Vector2(ws.cx * gardenW, ws.cy * gardenH) },
+        uScale: { value: ws.size },
+        uFlap: { value: 1.0 },
+        uRot: { value: 0 },
+        uView: { value: new THREE.Vector2(gardenW, gardenH) },
+        uAlpha: { value: 0.92 },
+        uTint: { value: new THREE.Color(ws.tint) },
+      },
+      vertexShader: WING_VERT,
+      fragmentShader: WING_FRAG,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(floraGeo, mat);
+    mesh.renderOrder = 52;
+    mesh.frustumCulled = false;
+    gardenScene.add(mesh);
+    loadTex(ws.file, (tex) => {
+      mat.uniforms.uMap.value = tex;
+    });
+    return { mat, ws };
+  });
+
+  /* ---------- 2-Pass Separable Gaussian Blur Scene ---------- */
+  const blurScene = new THREE.Scene();
+  const blurCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const blurMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTex: { value: gardenRT.texture },
+      uDir: { value: new THREE.Vector2(1 / blurW, 0) },
+    },
+    vertexShader: QUAD_VERT,
+    fragmentShader: BLUR_FRAG,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const blurMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blurMat);
+  blurMesh.frustumCulled = false;
+  blurScene.add(blurMesh);
+
+  /* ---------- Fog Decay + Instanced Capsule Wipe Scene ---------- */
+  let gw = Math.ceil(width / CELL_SIZE);
+  let gh = Math.ceil(height / CELL_SIZE);
   let wipedGrid = new Float32Array(gw * gh).fill(-1e6);
 
   const resetGrid = () => {
-    gw = Math.max(2, Math.ceil(width / CELL_SIZE));
-    gh = Math.max(2, Math.ceil(height / CELL_SIZE));
+    gw = Math.ceil(width / CELL_SIZE);
+    gh = Math.ceil(height / CELL_SIZE);
     wipedGrid = new Float32Array(gw * gh).fill(-1e6);
   };
 
-  // Offscreen wipe + decay scene
   const fogScene = new THREE.Scene();
   const fogCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -491,6 +1014,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     uniforms: { uStep: { value: 0 } },
     vertexShader: QUAD_VERT,
     fragmentShader: DECAY_FRAG,
+    transparent: true,
     depthTest: false,
     depthWrite: false,
     blending: THREE.CustomBlending,
@@ -532,45 +1056,45 @@ export function createFrostedFloraWallpaper(container, options = {}) {
   wipeMesh.renderOrder = 1;
   fogScene.add(decayMesh, wipeMesh);
 
-  // Main composite glass scene
+  /* ---------- Final Condensation Glass Composite Scene ---------- */
   const glassScene = new THREE.Scene();
   const glassCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   const uniforms = {
-    uFlora: { value: floraTex },
-    uFloraFog: { value: floraFogTex },
+    uFlora: { value: gardenRT.texture },
+    uFloraFog: { value: blurBRT.texture },
     uFog: { value: fogTarget.texture },
     uFogOwed: { value: 0 },
     uSize: { value: new THREE.Vector2(width, height) },
-    uTexSize: { value: new THREE.Vector2(1600, 900) },
+    uTexSize: { value: new THREE.Vector2(gardenW, gardenH) },
     uTime: { value: 0 },
     uRunT: { value: 14.0 },
-    uLight: { value: new THREE.Vector2(0.56, 0.42) },
-    uLightSize: { value: 0.56 },
-    uGlow: { value: 0.48 },
-    uLightTint: { value: new THREE.Color('#eef6ff') },
-    uVeilCol: { value: new THREE.Color('#b6d6f4') },
-    uHumid: { value: 0.96 },
-    uDensity: { value: 1.02 },
-    uVeil: { value: 0.22 },
-    uWaver: { value: 1.4 },
+    uLight: { value: new THREE.Vector2(0.5, 0.81) },
+    uLightSize: { value: 0.38 },
+    uGlow: { value: 0.18 },
+    uLightTint: { value: new THREE.Color('#222d81') },
+    uVeilCol: { value: new THREE.Color('#332e2e') },
+    uHumid: { value: 1.097 },
+    uDensity: { value: 1.177 },
+    uVeil: { value: 0.17 },
+    uWaver: { value: 1.3 },
     uMistRegrow: { value: 0.72 },
-    uMistReach: { value: 24.0 },
-    uStreak: { value: 0.26 },
-    uMicro: { value: 0.52 },
-    uMicroSize: { value: 1.25 },
-    uBeadShare: { value: 0.22 },
-    uBeadSize: { value: 2.9 },
-    uRunShare: { value: 0.22 },
-    uRunSize: { value: 5.2 },
-    uRunHang: { value: 4.3 },
+    uMistReach: { value: 182.0 * 0.14 },
+    uStreak: { value: 0.27 },
+    uMicro: { value: 0.45 },
+    uMicroSize: { value: 1.19 },
+    uBeadShare: { value: 0.18 },
+    uBeadSize: { value: 2.6 },
+    uRunShare: { value: 0.18 },
+    uRunSize: { value: 4.7 },
+    uRunHang: { value: 4.1 },
     uJolt: { value: 0.52 },
     uTrack: { value: 18.0 },
-    uLensPx: { value: 26.0 },
-    uRim: { value: 0.42 },
-    uShine: { value: 0.58 },
-    uCaustic: { value: 0.48 },
-    uDropClear: { value: 0.76 },
+    uLensPx: { value: 30.0 },
+    uRim: { value: 0.43 },
+    uShine: { value: 0.50 },
+    uCaustic: { value: 0.56 },
+    uDropClear: { value: 0.70 },
     uSeedOff: { value: new THREE.Vector2(1.7, 2.9) },
   };
 
@@ -587,7 +1111,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
   glassMesh.frustumCulled = false;
   glassScene.add(glassMesh);
 
-  // Queue of pending wipe capsule segments
+  /* ---------- Runtime State ---------- */
   const wipes = [];
   let freshFog = true;
   let owedDecay = 0;
@@ -617,7 +1141,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     }
   };
 
-  const enqueueWipe = (ax, ay, bx, by, radius = 38) => {
+  const enqueueWipe = (ax, ay, bx, by, radius = 26) => {
     if (wipes.length >= MAX_WIPES * 8) return;
     const ang = Math.atan2(by - ay, bx - ax);
     wipes.push(ax, ay, bx, by, radius, 1.0, Math.cos(2 * ang), Math.sin(2 * ang));
@@ -625,13 +1149,12 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     markWipeGrid(ax, ay, bx, by, radius);
   };
 
-  // Gentle artistic dew-wipe curve on boot so the flowers peek crisply behind mist right away
+  // Gentle organic dew-wipe ribbon on initial boot so hero blooms shimmer clearly through mist
   const seedInitialPeek = () => {
     const pts = [
-      [0.34, 0.56],
-      [0.41, 0.50],
-      [0.48, 0.46],
-      [0.54, 0.44],
+      [0.36, 0.56],
+      [0.44, 0.49],
+      [0.52, 0.44],
       [0.60, 0.42],
     ];
     for (let i = 0; i < pts.length - 1; i++) {
@@ -640,12 +1163,70 @@ export function createFrostedFloraWallpaper(container, options = {}) {
         pts[i][1] * height,
         pts[i + 1][0] * width,
         pts[i + 1][1] * height,
-        46
+        36
       );
     }
   };
 
   const clearColorTmp = new THREE.Color();
+
+  const updateGardenScene = (t) => {
+    bgMat.uniforms.uTime.value = t;
+    mistMat.uniforms.uTime.value = t;
+
+    const gust = 0.5 + 0.5 * Math.sin(t * 0.21) * Math.cos(t * 0.09);
+    for (let i = 0; i < floraMeshes.length; i++) {
+      const { mat, spec } = floraMeshes[i];
+      const wave =
+        Math.sin(t * spec.swayFreq + spec.phase) * 0.72 +
+        Math.sin(t * (spec.swayFreq * 1.93) + spec.phase * 1.7) * 0.28;
+      mat.uniforms.uSway.value = wave * spec.swayAmp * (0.75 + 0.55 * gust);
+    }
+
+    for (let i = 0; i < bokehItems.length; i++) {
+      const b = bokehItems[i];
+      const x = (b.bx + Math.sin(t * b.speedX + b.phase) * b.driftX) * gardenW;
+      const y = (b.by + Math.cos(t * b.speedY + b.phase * 1.3) * b.driftY) * gardenH;
+      b.mat.uniforms.uPos.value.set(x, y);
+      const tw = 0.5 + 0.5 * Math.sin(t * b.twinkleSpeed + b.phase * 2.1);
+      b.mat.uniforms.uAlpha.value = 0.14 + tw * 0.52;
+    }
+
+    for (let i = 0; i < wingItems.length; i++) {
+      const { mat, ws } = wingItems[i];
+      const u = t * ws.speed + ws.phase;
+      const px = ws.cx + Math.sin(u) * ws.rx;
+      const py = ws.cy + Math.sin(u * 2.0 + 0.6) * ws.ry * 0.55;
+      const dx = Math.cos(u) * ws.rx * ws.speed;
+      const dy = Math.cos(u * 2.0 + 0.6) * ws.ry * 1.1 * ws.speed;
+      mat.uniforms.uPos.value.set(px * gardenW, py * gardenH);
+      mat.uniforms.uFlap.value = 0.26 + 0.74 * Math.abs(Math.cos(t * ws.flapFreq + ws.phase));
+      mat.uniforms.uRot.value = Math.atan2(dy, dx) - Math.PI * 0.5;
+    }
+  };
+
+  const renderGardenAndBlur = () => {
+    const prevTarget = renderer.getRenderTarget();
+    const prevAutoClear = renderer.autoClear;
+    renderer.autoClear = true;
+
+    renderer.setRenderTarget(gardenRT);
+    renderer.render(gardenScene, gardenCam);
+
+    // 2-pass separable Gaussian blur for live moving misty layer
+    blurMat.uniforms.uTex.value = gardenRT.texture;
+    blurMat.uniforms.uDir.value.set(2.2 / blurW, 0);
+    renderer.setRenderTarget(blurART);
+    renderer.render(blurScene, blurCam);
+
+    blurMat.uniforms.uTex.value = blurART.texture;
+    blurMat.uniforms.uDir.value.set(0, 2.2 / blurH);
+    renderer.setRenderTarget(blurBRT);
+    renderer.render(blurScene, blurCam);
+
+    renderer.autoClear = prevAutoClear;
+    renderer.setRenderTarget(prevTarget);
+  };
 
   const stepFog = (dt) => {
     const count = Math.min(MAX_WIPES, wipes.length / 8);
@@ -672,7 +1253,6 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     wipeGeo.instanceCount = count;
     wipeMesh.visible = count > 0;
 
-    // Smooth clear-cap acceleration if > CLEAR_CAP of pane is wiped
     let extraDecay = 0;
     if (simTime - lastCapCheck > 0.3 || simTime < lastCapCheck) {
       lastCapCheck = simTime;
@@ -724,6 +1304,8 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     simTime += dt;
     uniforms.uTime.value = simTime;
     uniforms.uRunT.value += dt * 0.85;
+    updateGardenScene(simTime);
+    renderGardenAndBlur();
     stepFog(dt);
     renderer.render(glassScene, glassCam);
   };
@@ -758,55 +1340,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     }
   };
 
-  // Load processed metadata-free botanical WebP assets
-  const loader = new THREE.TextureLoader();
-  let texturesLoaded = 0;
-  const onAssetReady = () => {
-    texturesLoaded++;
-    if (texturesLoaded >= 1) {
-      renderFrame(0.016);
-      startLoop();
-    }
-  };
-
-  loader.load('/public/assets/wallpapers/glacial-flora.webp', (tex) => {
-    if (disposed) {
-      tex.dispose();
-      return;
-    }
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.generateMipmaps = false;
-    const old = floraTex;
-    floraTex = tex;
-    uniforms.uFlora.value = tex;
-    if (tex.image?.width && tex.image?.height) {
-      uniforms.uTexSize.value.set(tex.image.width, tex.image.height);
-    }
-    old.dispose();
-    onAssetReady();
-  });
-
-  loader.load('/public/assets/wallpapers/glacial-flora-fog.webp', (tex) => {
-    if (disposed) {
-      tex.dispose();
-      return;
-    }
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.generateMipmaps = false;
-    const old = floraFogTex;
-    floraFogTex = tex;
-    uniforms.uFloraFog.value = tex;
-    old.dispose();
-    onAssetReady();
-  });
-
-  // Non-blocking pointer/touch wipe listener on container
+  // Non-blocking pointer/touch wipe listener accurately mapped to CSS3D local UV
   const mapClientToLocal = (clientX, clientY) => {
     const rect = container.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
@@ -849,16 +1383,16 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     }, 140);
 
     if (!prev) {
-      enqueueWipe(pt.x, pt.y, pt.x + 0.5, pt.y + 0.5, 34);
+      enqueueWipe(pt.x, pt.y, pt.x + 0.5, pt.y + 0.5, 24);
       return;
     }
     const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
     if (dist < 1.2) return;
     if (dist > 180) {
-      enqueueWipe(pt.x, pt.y, pt.x + 0.5, pt.y + 0.5, 34);
+      enqueueWipe(pt.x, pt.y, pt.x + 0.5, pt.y + 0.5, 24);
       return;
     }
-    enqueueWipe(prev.x, prev.y, pt.x, pt.y, 38);
+    enqueueWipe(prev.x, prev.y, pt.x, pt.y, 26);
   };
 
   const handleTouchMove = (e) => {
@@ -892,7 +1426,6 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     if (active && !paused) renderFrame(0.016);
   };
 
-  // Seed initial subtle dew-wipe opening and paint first frame
   seedInitialPeek();
   renderFrame(0.016);
   if (options.autoStart !== false) startLoop();
@@ -915,7 +1448,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
       else stopLoop();
     },
     resize,
-    wipeAt(u, v, radius = 40) {
+    wipeAt(u, v, radius = 26) {
       enqueueWipe(u * width, v * height, u * width + 1, v * height + 1, radius);
       if (active && !paused && prefersReduced) renderFrame(0.016);
     },
@@ -933,7 +1466,21 @@ export function createFrostedFloraWallpaper(container, options = {}) {
       container.removeEventListener('pointermove', handlePointerMove);
       container.removeEventListener('touchmove', handleTouchMove);
       container.removeEventListener('pointerleave', handlePointerLeave);
+      gardenRT.dispose();
+      blurART.dispose();
+      blurBRT.dispose();
       fogTarget.dispose();
+      bgMesh.geometry.dispose();
+      bgMat.dispose();
+      mistMesh.geometry.dispose();
+      mistMat.dispose();
+      floraGeo.dispose();
+      for (const f of floraMeshes) f.mat.dispose();
+      bokehQuad.dispose();
+      for (const b of bokehItems) b.mat.dispose();
+      for (const w of wingItems) w.mat.dispose();
+      blurMesh.geometry.dispose();
+      blurMat.dispose();
       decayMesh.geometry.dispose();
       decayMat.dispose();
       wipeGeo.dispose();
@@ -941,8 +1488,10 @@ export function createFrostedFloraWallpaper(container, options = {}) {
       wipeMat.dispose();
       glassGeo.dispose();
       glassMat.dispose();
-      floraTex.dispose();
-      floraFogTex.dispose();
+      emptyTex.dispose();
+      for (const entry of texCache.values()) {
+        if (entry.tex && entry.tex !== emptyTex) entry.tex.dispose();
+      }
       renderer.dispose();
     },
   };

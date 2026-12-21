@@ -1222,7 +1222,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   /* ---------- Settings ---------- */
   function buildSettings(body) {
     const walls = [
-      { id: '0', name: 'Glacial Flora' },
+      { id: '0', name: 'Live Flora' },
       { id: '1', name: 'Arctic Mist' },
       { id: '2', name: 'Glacial Cobalt' },
       { id: '3', name: 'Midnight Satin' },
