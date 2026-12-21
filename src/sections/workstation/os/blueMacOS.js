@@ -11,32 +11,34 @@ import {
 } from './data.js';
 import { ICONS } from './icons.js';
 
+const APP_ICONS_BASE = '/public/assets/logos/apps';
+
 const APP_LIST = [
-  { id: 'projects', label: 'Projects', icon: 'folder', style: 'accent' },
-  { id: 'about', label: 'About Sandhya', icon: 'user', style: 'light' },
-  { id: 'skills', label: 'Tech Stack', icon: 'layers', style: 'accent' },
-  { id: 'chrome', label: 'Chrome', icon: 'chrome', style: 'light' },
-  { id: 'code', label: 'VS Code', icon: 'code', style: 'dark' },
-  { id: 'spotify', label: 'Spotify', icon: 'spotify', style: 'dark' },
-  { id: 'terminal', label: 'Terminal', icon: 'terminal', style: 'dark' },
-  { id: 'calculator', label: 'Calculator', icon: 'calculator', style: 'light' },
-  { id: 'messages', label: 'Messages', icon: 'messages', style: 'dark' },
-  { id: 'settings', label: 'Settings', icon: 'settings', style: 'light' },
-  { id: 'trash', label: 'Trash', icon: 'trash', style: 'light' },
+  { id: 'projects', label: 'Projects', iconFile: `${APP_ICONS_BASE}/finder.svg` },
+  { id: 'about', label: 'About Sandhya', iconFile: `${APP_ICONS_BASE}/about.svg` },
+  { id: 'skills', label: 'Tech Stack', iconFile: `${APP_ICONS_BASE}/skills.svg` },
+  { id: 'chrome', label: 'Chrome', iconFile: `${APP_ICONS_BASE}/chrome.svg` },
+  { id: 'code', label: 'VS Code', iconFile: `${APP_ICONS_BASE}/vscode.svg` },
+  { id: 'spotify', label: 'Spotify', iconFile: `${APP_ICONS_BASE}/spotify.svg` },
+  { id: 'terminal', label: 'Terminal', iconFile: `${APP_ICONS_BASE}/terminal.svg` },
+  { id: 'calculator', label: 'Calculator', iconFile: `${APP_ICONS_BASE}/calculator.svg` },
+  { id: 'messages', label: 'Contact', iconFile: `${APP_ICONS_BASE}/messages.svg` },
+  { id: 'settings', label: 'Settings', iconFile: `${APP_ICONS_BASE}/settings.svg` },
+  { id: 'trash', label: 'Trash', iconFile: `${APP_ICONS_BASE}/trash.svg` },
 ];
 
 const WIN_SPECS = {
   projects: { title: 'Projects — Finder', w: 940, h: 580, x: 76, y: 46 },
   about: { title: 'About Sandhya', w: 880, h: 560, x: 108, y: 56 },
   skills: { title: 'Tech Stack', w: 820, h: 530, x: 140, y: 66 },
-  chrome: { title: 'Google Chrome', w: 880, h: 540, x: 102, y: 52 },
-  code: { title: 'Visual Studio Code — Sandhya-RJ-Portfolio', w: 880, h: 540, x: 120, y: 62, dark: true },
-  spotify: { title: 'Spotify', w: 420, h: 490, x: 380, y: 74, dark: true },
-  terminal: { title: 'Terminal — zsh', w: 690, h: 430, x: 190, y: 92, dark: true },
-  calculator: { title: 'Calculator', w: 280, h: 380, x: 480, y: 108, dark: true },
-  messages: { title: 'Messages — Connect', w: 400, h: 500, x: 420, y: 68, dark: true },
-  settings: { title: 'System Settings', w: 620, h: 440, x: 220, y: 84 },
-  trash: { title: 'Trash', w: 460, h: 300, x: 320, y: 130 },
+  chrome: { title: 'Google Chrome', w: 900, h: 550, x: 96, y: 48 },
+  code: { title: 'Visual Studio Code — Sandhya-RJ-Portfolio', w: 920, h: 560, x: 104, y: 52, dark: true },
+  spotify: { title: 'Spotify', w: 430, h: 500, x: 380, y: 70, dark: true },
+  terminal: { title: 'Terminal — zsh', w: 700, h: 430, x: 190, y: 90, dark: true },
+  calculator: { title: 'Calculator', w: 280, h: 390, x: 480, y: 104, dark: true },
+  messages: { title: 'Contact — Messages', w: 410, h: 500, x: 415, y: 66, dark: true },
+  settings: { title: 'Settings', w: 690, h: 460, x: 195, y: 78 },
+  trash: { title: 'Trash', w: 480, h: 320, x: 310, y: 120 },
 };
 
 const BLOCKED_FRAME_HOSTS = ['github.com', 'linkedin.com', 'www.linkedin.com', 'x.com', 'twitter.com'];
@@ -245,7 +247,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   root.className = 'macos';
   root.dataset.wallpaper = '0';
 
-  const desktopIcons = ['projects', 'about', 'skills', 'chrome', 'code', 'spotify', 'terminal', 'messages'];
+  const desktopIcons = ['about', 'projects', 'trash', 'messages'];
 
   root.innerHTML = `
     <div class="macos__bar">
@@ -255,7 +257,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         <button type="button" class="macos__bar-btn" data-open="about">About</button>
         <button type="button" class="macos__bar-btn" data-open="skills">Tech Stack</button>
         <button type="button" class="macos__bar-btn" data-open="terminal">Terminal</button>
-        <button type="button" class="macos__bar-btn" data-open="messages">Connect</button>
+        <button type="button" class="macos__bar-btn" data-open="messages">Contact</button>
       </div>
       <div class="macos__bar-right">
         <button type="button" class="macos__bar-btn" data-desk-return style="display:none;">Desk View</button>
@@ -265,7 +267,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       </div>
     </div>
 
-    <div class="macos__cc" data-cc>
+    <div class="macos__cc" data-cc aria-hidden="true">
       <div class="macos__cc-title">Quick Links</div>
       <a class="macos__cc-item" href="${LINKS.github}" target="_blank" rel="noopener noreferrer"><span>GitHub</span><span>github.com/sandhya-rj</span></a>
       <a class="macos__cc-item" href="${LINKS.linkedin}" target="_blank" rel="noopener noreferrer"><span>LinkedIn</span><span>in/sandhya-rj</span></a>
@@ -277,24 +279,12 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       ${desktopIcons
         .map((id) => {
           const app = APP_LIST.find((a) => a.id === id);
-          const cls =
-            app.style === 'accent'
-              ? 'macos__icon-glyph--accent'
-              : app.style === 'dark'
-              ? 'macos__icon-glyph--dark'
-              : '';
-          const shortLabel =
-            id === 'about'
-              ? 'About'
-              : id === 'messages'
-              ? 'Connect'
-              : id === 'skills'
-              ? 'Tech Stack'
-              : app.label;
+          const iconSrc = id === 'projects' ? `${APP_ICONS_BASE}/projects.svg` : app.iconFile;
+          const shortLabel = id === 'messages' ? 'Contact' : app.label;
           return `
             <button type="button" class="macos__icon-btn" data-dbl-open="${id}">
-              <span class="macos__icon-glyph ${cls}">${ICONS[app.icon]}</span>
-              <span>${shortLabel}</span>
+              <span class="macos__icon-img"><img src="${iconSrc}" alt="" width="48" height="48" draggable="false" /></span>
+              <span class="macos__icon-label">${shortLabel}</span>
             </button>
           `;
         })
@@ -306,15 +296,10 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     <div class="macos__launchpad" data-launchpad>
       <div class="lp-grid">
         ${APP_LIST.map((app) => {
-          const cls =
-            app.style === 'accent'
-              ? 'macos__icon-glyph--accent'
-              : app.style === 'dark'
-              ? 'macos__icon-glyph--dark'
-              : '';
+          const iconSrc = app.id === 'projects' ? `${APP_ICONS_BASE}/projects.svg` : app.iconFile;
           return `
             <button type="button" class="lp-item" data-lp-open="${app.id}">
-              <span class="macos__icon-glyph ${cls}">${ICONS[app.icon]}</span>
+              <span class="macos__icon-img macos__icon-img--lp"><img src="${iconSrc}" alt="" width="56" height="56" draggable="false" /></span>
               <span>${app.label}</span>
             </button>
           `;
@@ -331,15 +316,12 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     </div>
 
     <div class="macos__dock">
-      <button type="button" class="macos__dock-btn" data-toggle-lp title="Launchpad" aria-label="Launchpad">${ICONS.launchpad}</button>
+      <button type="button" class="macos__dock-btn" data-toggle-lp title="Launchpad" aria-label="Launchpad">
+        <img src="${APP_ICONS_BASE}/launchpad.svg" alt="" width="44" height="44" draggable="false" />
+      </button>
+      <span class="macos__dock-sep" aria-hidden="true"></span>
       ${APP_LIST.map((app) => {
-        const cls =
-          app.style === 'accent'
-            ? 'macos__dock-btn--accent'
-            : app.style === 'dark'
-            ? 'macos__dock-btn--dark'
-            : '';
-        return `<button type="button" class="macos__dock-btn ${cls}" data-dock="${app.id}" data-open="${app.id}" title="${app.label}" aria-label="${app.label}">${ICONS[app.icon]}</button>`;
+        return `<button type="button" class="macos__dock-btn" data-dock="${app.id}" data-open="${app.id}" title="${app.label}" aria-label="${app.label}"><img src="${app.iconFile}" alt="" width="44" height="44" draggable="false" /></button>`;
       }).join('')}
     </div>
 
@@ -680,48 +662,57 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     renderView();
   }
 
-  /* ---------- Real VS Code (Local Spec Explorer + Live github1s Toggle) ---------- */
+  /* ---------- Real VS Code Workbench (Activity Bar + Explorer + Tabs + Status Bar) ---------- */
   function buildCode(body) {
     const files = [
       ...PROJECTS.map((p) => ({
         name: p.file,
+        lang: 'Markdown',
         content: `# ${p.order}. ${p.title}\n## ${p.subtitle}\n\n${p.detailParagraphs.join('\n\n')}\n\n> ${p.principle}\n\nMain Stack: ${p.stack}\n`,
       })),
-      { name: 'about.md', content: ABOUT_MARKDOWN },
-      { name: 'experience.md', content: EXPERIENCE_MARKDOWN },
-      { name: 'stack.json', content: STACK_JSON },
+      { name: 'about.md', lang: 'Markdown', content: ABOUT_MARKDOWN },
+      { name: 'experience.md', lang: 'Markdown', content: EXPERIENCE_MARKDOWN },
+      { name: 'stack.json', lang: 'JSON', content: STACK_JSON },
     ];
 
     let mode = 'local';
     let activeFile = 0;
 
     body.innerHTML = `
-      <div class="vscode-shell">
-        <div class="vscode-top">
-          <div class="vscode-mode-tabs">
-            <button type="button" class="vscode-mode-btn is-active" data-vmode="local">Local Explorer</button>
-            <button type="button" class="vscode-mode-btn" data-vmode="live">Live github1s</button>
+      <div class="vsc-wb">
+        <div class="vsc-wb__top">
+          <div class="vsc-wb__modes">
+            <button type="button" class="vsc-wb__mode is-active" data-vmode="local">Local Explorer</button>
+            <button type="button" class="vsc-wb__mode" data-vmode="live">Live github1s</button>
           </div>
-          <a class="vscode-ext" href="${LINKS.portfolioRepo}" target="_blank" rel="noopener noreferrer">
-            <span>Open Repo</span>
-          </a>
+          <a class="vsc-wb__repo" href="${LINKS.portfolioRepo}" target="_blank" rel="noopener noreferrer">sandhya-rj/Sandhya-RJ-Portfolio</a>
         </div>
-        <div class="vscode-stage" data-vstage></div>
+        <div class="vsc-wb__stage" data-vstage></div>
+        <div class="vsc-wb__status">
+          <span class="vsc-wb__st-left">
+            <span>main</span>
+            <span>0 errors</span>
+            <span>UTF-8</span>
+          </span>
+          <span class="vsc-wb__st-right" data-vlang>Markdown</span>
+        </div>
       </div>
     `;
 
     const stage = body.querySelector('[data-vstage]');
+    const langEl = body.querySelector('[data-vlang]');
 
     const render = () => {
       body
         .querySelectorAll('[data-vmode]')
         .forEach((b) => b.classList.toggle('is-active', b.dataset.vmode === mode));
       if (mode === 'live') {
+        langEl.textContent = 'github1s';
         stage.innerHTML = `
           <div class="vscode-live">
             <div class="vscode-live__note">
-              <span>Loading ${escapeHtml(LINKS.portfolioVsCode)}</span>
-              <button type="button" class="os-btn os-btn--sm" data-vback-local>Switch to Local</button>
+              <span>${escapeHtml(LINKS.portfolioVsCode)}</span>
+              <button type="button" class="vsc-wb__btn" data-vback-local>Back to Local</button>
             </div>
             <iframe class="vscode-iframe" src="${LINKS.portfolioVsCode}" title="VS Code github1s"></iframe>
           </div>
@@ -733,30 +724,46 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         return;
       }
 
+      const f = files[activeFile];
+      langEl.textContent = f.lang;
       stage.innerHTML = `
-        <div class="vscode">
-          <div class="vscode__tree">
-            <div class="vscode__tree-label">PORTFOLIO</div>
+        <div class="vsc-wb__main">
+          <div class="vsc-wb__activity" aria-hidden="true">
+            <span class="vsc-wb__act is-active">${ICONS.folder}</span>
+            <span class="vsc-wb__act">${ICONS.code}</span>
+            <span class="vsc-wb__act">${ICONS.layers}</span>
+            <span class="vsc-wb__act">${ICONS.settings}</span>
+          </div>
+          <aside class="vsc-wb__side">
+            <div class="vsc-wb__side-title">EXPLORER</div>
+            <div class="vsc-wb__folder">SANDHYA-RJ-PORTFOLIO</div>
             ${files
               .map(
-                (f, i) =>
-                  `<button type="button" class="vscode__file ${i === activeFile ? 'is-active' : ''}" data-file="${i}">${f.name}</button>`
+                (file, i) =>
+                  `<button type="button" class="vsc-wb__file ${i === activeFile ? 'is-active' : ''}" data-file="${i}">${file.name}</button>`
               )
               .join('')}
+          </aside>
+          <div class="vsc-wb__editor-wrap">
+            <div class="vsc-wb__tabs">
+              ${files
+                .slice(0, 5)
+                .map(
+                  (file, i) =>
+                    `<button type="button" class="vsc-wb__tab ${i === activeFile ? 'is-active' : ''}" data-file="${i}">${file.name}</button>`
+                )
+                .join('')}
+            </div>
+            <pre class="vsc-wb__code">${escapeHtml(f.content)}</pre>
           </div>
-          <pre class="vscode__editor" data-editor></pre>
         </div>
       `;
-      const ed = stage.querySelector('[data-editor]');
-      const showFile = (idx) => {
-        activeFile = idx;
-        stage.querySelectorAll('[data-file]').forEach((b, i) => b.classList.toggle('is-active', i === idx));
-        ed.textContent = files[idx].content;
-      };
       stage.querySelectorAll('[data-file]').forEach((b) => {
-        b.addEventListener('click', () => showFile(Number(b.dataset.file)));
+        b.addEventListener('click', () => {
+          activeFile = Number(b.dataset.file);
+          render();
+        });
       });
-      showFile(activeFile);
     };
 
     body.querySelectorAll('[data-vmode]').forEach((b) => {
@@ -1287,6 +1294,10 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       w.remove();
     });
     windows.clear();
+    ccEl.classList.remove('is-open');
+    ccEl.setAttribute('aria-hidden', 'true');
+    ctxEl.classList.remove('is-open');
+    lpEl.classList.remove('is-open');
     syncDockDots();
   }
 
@@ -1331,7 +1342,8 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
 
   root.querySelector('[data-toggle-cc]').addEventListener('click', (e) => {
     e.stopPropagation();
-    ccEl.classList.toggle('is-open');
+    const open = ccEl.classList.toggle('is-open');
+    ccEl.setAttribute('aria-hidden', String(!open));
   });
 
   root.querySelector('[data-cc-copy]').addEventListener('click', async (e) => {

@@ -170,12 +170,20 @@
   box-shadow: 0 18px 44px -14px rgba(10, 38, 86, 0.34);
   z-index: 80;
   display: none;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
   flex-direction: column;
   gap: 5px;
   color: #0b2447;
 }
 
-.macos__cc.is-open { display: flex; }
+.macos__cc.is-open {
+  display: flex;
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
 
 .macos__cc-title {
   font-size: 10px;
@@ -203,21 +211,21 @@
 
 .macos__cc-item:hover { background: #fff; }
 
-/* Desktop Icons (right-aligned 2-column tidy grid, monochrome/duotone SVG) */
+/* Desktop Icons (right-aligned clean column, full-color official SVG icons) */
 .macos__desktop-icons {
   position: absolute;
-  top: 44px;
-  right: 20px;
-  display: grid;
-  grid-template-columns: repeat(2, 82px);
-  gap: 12px 8px;
+  top: 46px;
+  right: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   z-index: 5;
 }
 
 .macos__icon-btn {
-  width: 82px;
+  width: 92px;
   padding: 6px 4px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: none;
   border: 0;
   display: flex;
@@ -228,7 +236,42 @@
   color: #0b1b32;
   font-size: 11.5px;
   font-weight: 600;
-  transition: background-color 140ms ease;
+  line-height: 1.25;
+  text-align: center;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.macos__icon-img {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 6px 12px rgba(14, 42, 86, 0.22));
+}
+
+.macos__icon-img img {
+  width: 48px;
+  height: 48px;
+  display: block;
+}
+
+.macos__icon-img--lp,
+.macos__icon-img--lp img {
+  width: 58px;
+  height: 58px;
+}
+
+.macos__icon-label {
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: #0b1b32;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
+}
+
+.macos[data-wallpaper="2"] .macos__icon-label,
+.macos[data-wallpaper="3"] .macos__icon-label {
+  color: #eef5ff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
 }
 
 .macos[data-wallpaper="2"] .macos__icon-btn { color: #e8f2ff; }
@@ -717,24 +760,39 @@
 
 .macos__dock-btn {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
+  padding: 0;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(206, 228, 252, 0.88));
-  color: #163a6b;
+  border: 0;
+  background: transparent;
   display: grid;
   place-items: center;
   cursor: pointer;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  box-shadow: 0 5px 12px -5px rgba(16, 52, 108, 0.24);
+  filter: drop-shadow(0 6px 10px rgba(12, 40, 86, 0.24));
 }
 
-.macos__dock-btn svg { width: 20px; height: 20px; }
-.macos__dock-btn--accent { background: linear-gradient(145deg, #5daeff, #2468cc); color: #fff; }
-.macos__dock-btn--dark { background: linear-gradient(145deg, #252b36, #111318); color: #eaf2ff; border-color: rgba(255, 255, 255, 0.18); }
+.macos__dock-btn img {
+  width: 44px;
+  height: 44px;
+  display: block;
+}
 
-.macos__dock-btn:hover { transform: translateY(-7px) scale(1.12); }
+.macos__dock-sep {
+  width: 1px;
+  height: 30px;
+  background: rgba(15, 38, 72, 0.16);
+  margin: 0 2px;
+  flex: none;
+}
+
+.macos[data-wallpaper="2"] .macos__dock-sep,
+.macos[data-wallpaper="3"] .macos__dock-sep {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.macos__dock-btn:hover { transform: translateY(-8px) scale(1.16); }
 
 .macos__dock-btn.is-open::after {
   content: "";
@@ -1673,13 +1731,230 @@
   word-break: break-all;
 }
 
-/* ---------- Real VS Code Shell ---------- */
-.vscode-shell {
+/* ---------- Authentic VS Code Workbench ---------- */
+.vsc-wb {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #141a24;
-  color: #e2ecff;
+  background: #1e1e1e;
+  color: #cccccc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+.vsc-wb__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 12px;
+  background: #323233;
+  border-bottom: 1px solid #191919;
+  font-size: 11.5px;
+}
+
+.vsc-wb__modes {
+  display: flex;
+  gap: 6px;
+}
+
+.vsc-wb__mode {
+  border: 0;
+  background: transparent;
+  color: #a9a9a9;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vsc-wb__mode.is-active {
+  background: #094771;
+  color: #ffffff;
+}
+
+.vsc-wb__repo {
+  color: #75beff;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+.vsc-wb__btn {
+  border: 0;
+  background: #0e639c;
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 3px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.vsc-wb__stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vsc-wb__main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.vsc-wb__activity {
+  width: 44px;
+  flex: none;
+  background: #333333;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 8px;
+  gap: 10px;
+}
+
+.vsc-wb__act {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  color: #858585;
+  border-left: 2px solid transparent;
+}
+
+.vsc-wb__act.is-active {
+  color: #ffffff;
+  border-left-color: #ffffff;
+}
+
+.vsc-wb__act svg {
+  width: 18px;
+  height: 18px;
+}
+
+.vsc-wb__side {
+  width: 196px;
+  flex: none;
+  background: #252526;
+  border-right: 1px solid #1b1b1c;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  overflow-y: auto;
+}
+
+.vsc-wb__side-title {
+  padding: 2px 14px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #bbbbbb;
+}
+
+.vsc-wb__folder {
+  padding: 4px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e0e0e0;
+}
+
+.vsc-wb__file {
+  border: 0;
+  background: transparent;
+  color: #cccccc;
+  text-align: left;
+  padding: 4px 20px;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+}
+
+.vsc-wb__file:hover {
+  background: #2a2d2e;
+}
+
+.vsc-wb__file.is-active {
+  background: #094771;
+  color: #ffffff;
+}
+
+.vsc-wb__editor-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #1e1e1e;
+}
+
+.vsc-wb__tabs {
+  display: flex;
+  background: #252526;
+  border-bottom: 1px solid #1b1b1c;
+  overflow-x: auto;
+}
+
+.vsc-wb__tab {
+  border: 0;
+  border-top: 2px solid transparent;
+  border-right: 1px solid #1b1b1c;
+  background: #2d2d2d;
+  color: #969696;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vsc-wb__tab.is-active {
+  background: #1e1e1e;
+  color: #ffffff;
+  border-top-color: #007acc;
+}
+
+.vsc-wb__code {
+  flex: 1;
+  margin: 0;
+  padding: 18px 22px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #d4d4d4;
+  white-space: pre-wrap;
+}
+
+.vsc-wb__status {
+  height: 22px;
+  flex: none;
+  background: #007acc;
+  color: #ffffff;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.vsc-wb__st-left {
+  display: flex;
+  gap: 14px;
+}
+
+.macos.is-mobile .vsc-wb__activity,
+.macos.is-mobile .vsc-wb__side {
+  display: none;
+}
+
+.macos.is-mobile .macos__dock-btn,
+.macos.is-mobile .macos__dock-btn img {
+  width: 38px;
+  height: 38px;
+}
+
+.macos.is-mobile .macos__dock-sep {
+  display: none;
 }
 
 .vscode-top {
