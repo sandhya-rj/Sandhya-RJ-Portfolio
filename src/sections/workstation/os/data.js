@@ -15,12 +15,12 @@ export const ABOUT_PARAGRAPHS = [
   "i get to work on real software projects, and i'm particularly drawn to the problems that aren't always obvious at first. the spreadsheet everyone depends on, the handoff where information gets lost, the same task repeated because two systems don't talk to each other.",
   "i like figuring out why those workarounds happen and building software that makes them unnecessary. to me, the satisfying part isn't adding more technology. it's making something complicated feel simple enough that people barely notice the software doing its job.",
   'outside of work and college, i have a few rather specific interests.',
-  '**SFX makeup** is one of them. prosthetics, special effects, unusual textures and transformations. i love the creativity behind making something look convincingly unreal.',
-  "i'm also fascinated by **liminal spaces and surreal environments**. empty malls, endless corridors, strangely familiar rooms and places that look like they belong in a dream. i could spend hours looking at them.",
-  "**And then there's Roblox.**",
+  'SFX makeup is one of them. prosthetics, special effects, unusual textures and transformations. i love the creativity behind making something look convincingly unreal.',
+  "i'm also fascinated by liminal spaces and surreal environments. empty malls, endless corridors, strangely familiar rooms and places that look like they belong in a dream. i could spend hours looking at them.",
+  "And then there's Roblox.",
   'I have a very extensive gaming career consisting of exactly one game: Roblox.',
   "That's it. That's the whole catalogue.",
-  "Find me at **@sandythebrat**. Add me and come play something. I'm accepting applications for Roblox teammates.",
+  "Find me at @sandythebrat. Add me and come play something. I'm accepting applications for Roblox teammates.",
   "A slightly unusual combination of interests. I think I'll keep it that way.",
 ];
 
@@ -30,10 +30,10 @@ export const EXPERIENCE = {
   role: 'Software Engineer Intern at SNS Square',
   dates: 'Jan 2026 to Present',
   paragraphs: [
-    'I work across AI systems, product engineering and operational infrastructure, building software that turns complex business workflows into functioning systems.',
-    'A lot of my work starts with messy inputs: fragmented data sources, disconnected systems and business requirements that have not yet been translated into engineering specifications. On the procurement side, I build data acquisition and ingestion pipelines, integrate external sources and structure fragmented information for downstream intelligence.',
-    'On the AI engineering side, I develop tool connected autonomous agent workflows using MCP, APIs and orchestration systems, alongside reusable pipelines that turn natural language requirements into structured specifications, solution architectures and deployable workflows.',
-    'Across these projects, I work on backend services, system design, integrations, data infrastructure, agent execution and end to end validation, solving the engineering problems that emerge when every component has to work together reliably.',
+    'I work across AI systems, product engineering, and operational infrastructure, turning complex business workflows into functioning software.',
+    'Much of my work starts with messy inputs: fragmented data sources, disconnected systems, and business requirements that have not yet been translated into engineering specifications. On the procurement side, I built data acquisition and ingestion pipelines, integrated external sources, and structured fragmented procurement data for downstream intelligence.',
+    'On the AI engineering side, I designed and built tool-connected autonomous agent workflows using MCP, APIs, and orchestration systems, alongside reusable pipelines that convert natural language requirements into structured specifications, solution architectures, and deployable workflows.',
+    'Across these projects, I have owned backend services, system design, integrations, data infrastructure, agent execution, and end-to-end validation, solving the engineering problems that surface when every component has to operate together reliably.',
   ],
 };
 
@@ -73,6 +73,14 @@ export const PROJECTS = [
     principle:
       'The core principle: coding agents can implement software, but they cannot certify their own work.',
     stack: 'TypeScript · Node.js · Tree-sitter WASM · SQLite · MCP',
+    stackSymbols: [
+      { key: 'typescript', name: 'TypeScript' },
+      { key: 'nodejs', name: 'Node.js' },
+      { key: 'wasm', name: 'Tree-sitter WASM' },
+      { key: 'sqlite', name: 'SQLite' },
+      { key: 'mcp', name: 'MCP' },
+      { key: 'git', name: 'Git' },
+    ],
   },
   {
     order: '02',
@@ -100,6 +108,13 @@ export const PROJECTS = [
       'The core principle: enterprise integrations should be recoverable local infrastructure that preserves verifiable temporal context, not fragile scripts that teams constantly repair.',
     stack:
       'Rust · Python · Tauri · FastAPI · DuckDB · dlt · Singer SDK · Bi Temporal Knowledge Graphs',
+    stackSymbols: [
+      { key: 'rust', name: 'Rust' },
+      { key: 'python', name: 'Python' },
+      { key: 'tauri', name: 'Tauri' },
+      { key: 'fastapi', name: 'FastAPI' },
+      { key: 'duckdb', name: 'DuckDB' },
+    ],
   },
   {
     order: '03',
@@ -127,6 +142,15 @@ export const PROJECTS = [
       'The core principle: voice should work as a private, native computing interface and local knowledge engine that enterprises can trust on day one.',
     stack:
       'Rust · Tauri · Swift · Whisper.cpp · llama.cpp · ONNX Runtime · WebRTC AEC3 · SQLite FTS5',
+    stackSymbols: [
+      { key: 'rust', name: 'Rust' },
+      { key: 'tauri', name: 'Tauri' },
+      { key: 'swift', name: 'Swift' },
+      { key: 'react', name: 'React' },
+      { key: 'onnx', name: 'ONNX Runtime' },
+      { key: 'webrtc', name: 'WebRTC AEC3' },
+      { key: 'sqlite', name: 'SQLite FTS5' },
+    ],
   },
   {
     order: '04',
@@ -154,6 +178,15 @@ export const PROJECTS = [
       'The core principle: an agent should operate under governed execution and never report a browser task complete until deterministic verification confirms the browser state changed as intended.',
     stack:
       'Electron · Chromium · Python · FastAPI · TypeScript · React · LiteLLM · CDP · MCP',
+    stackSymbols: [
+      { key: 'electron', name: 'Electron' },
+      { key: 'chromium', name: 'Chromium' },
+      { key: 'python', name: 'Python' },
+      { key: 'fastapi', name: 'FastAPI' },
+      { key: 'typescript', name: 'TypeScript' },
+      { key: 'react', name: 'React' },
+      { key: 'mcp', name: 'MCP' },
+    ],
   },
 ];
 

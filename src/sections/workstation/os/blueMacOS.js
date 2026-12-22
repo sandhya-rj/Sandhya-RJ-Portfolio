@@ -11,6 +11,7 @@ import {
 } from './data.js';
 import { ICONS } from './icons.js';
 import { createFrostedFloraWallpaper } from './frostedFloraWallpaper.js';
+import { renderStackIcon } from './stackIcons.js';
 
 const APP_ICONS_BASE = '/public/assets/logos/apps';
 
@@ -61,10 +62,6 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function formatBold(text) {
-  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-}
-
 function renderBanner(p, large = false) {
   const toneCls = p.bannerTone === 'dark' ? 'proj-banner--dark' : 'proj-banner--light';
   const sizeCls = large ? 'proj-banner--large' : '';
@@ -106,6 +103,7 @@ function renderProjectCard(p) {
 }
 
 function renderProjectDetail(p) {
+  const symbols = p.stackSymbols || [];
   return `
     <div class="proj-detail">
       <button type="button" class="proj-back" data-proj-back>
@@ -124,7 +122,15 @@ function renderProjectDetail(p) {
       <div class="proj-principle">${escapeHtml(p.principle)}</div>
       <div class="proj-stack-strip">
         <span class="proj-stack-strip__label">Main Stack</span>
-        <span class="proj-stack-strip__items">${escapeHtml(p.stack)}</span>
+        <div class="proj-stack-strip__icons" role="list" aria-label="Main stack technologies">
+          ${symbols
+            .map(
+              (sym) => `
+              <span class="proj-stack-badge" role="listitem" tabindex="0" data-label="${escapeHtml(sym.name)}" aria-label="${escapeHtml(sym.name)}">${renderStackIcon(sym.key)}</span>
+            `
+            )
+            .join('')}
+        </div>
       </div>
     </div>
   `;
@@ -132,13 +138,13 @@ function renderProjectDetail(p) {
 
 function renderAboutMeHtml() {
   return `
-    <div class="about-pane">
+    <div class="about-pane about-pane--me">
       <div class="about-pane__head">
         <h2>About Me</h2>
         <span class="about-pane__file">about.md</span>
       </div>
-      <div class="about-prose">
-        ${ABOUT_PARAGRAPHS.map((p) => `<p>${formatBold(p)}</p>`).join('')}
+      <div class="about-prose about-prose--plain">
+        ${ABOUT_PARAGRAPHS.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
       </div>
     </div>
   `;
@@ -463,18 +469,85 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     body.innerHTML = `<div class="skills-wrap">${renderTechStackHtml()}</div>`;
   }
 
-  /* ---------- Real Chrome (Multi-Tab + igu=1 Embed + Bookmarks) ---------- */
+  /* ---------- Authentic Google Chrome (New Tab Homepage + Smart Omnibox + Bookmarks) ---------- */
   function buildChrome(body) {
-    const HOME_URL = 'https://www.google.com/webhp?igu=1';
+    const GMAIL_COMPOSE_URL = `https://mail.google.com/mail/?view=cm&fs=1&to=${LINKS.email}`;
+    const IMAGES_URL = 'https://www.google.com/imghp';
     const bookmarks = [
       { label: 'GitHub', url: LINKS.github },
       { label: 'LinkedIn', url: LINKS.linkedin },
       { label: 'Portfolio Repo', url: LINKS.portfolioRepo },
       { label: 'Projects', internal: 'projects' },
-      { label: 'Search', url: HOME_URL, display: 'https://www.google.com' },
+      { label: 'Search', url: 'about:newtab' },
+    ];
+
+    const GOOGLE_WORDMARK_SVG = `<svg class="gntp__wordmark" viewBox="0 0 272 92" width="224" height="76" role="img" aria-label="Google">
+      <path fill="#4285F4" d="M115.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18C71.25 34.32 81.24 25 93.5 25s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44S80.99 39.2 80.99 47.18c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"/>
+      <path fill="#EA4335" d="M163.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18c0-12.85 9.99-22.18 22.25-22.18s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44s-12.51 5.46-12.51 13.44c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"/>
+      <path fill="#FBBC05" d="M209.75 26.34v39.82c0 16.38-9.66 23.07-21.08 23.07-10.75 0-17.22-7.19-19.66-13.07l8.48-3.53c1.51 3.61 5.21 7.87 11.17 7.87 7.31 0 11.84-4.51 11.84-13v-3.19h-.34c-2.18 2.69-6.38 5.04-11.68 5.04-11.09 0-21.25-9.66-21.25-22.09 0-12.52 10.16-22.26 21.25-22.26 5.29 0 9.49 2.35 11.68 4.96h.34v-3.61h9.25zm-8.56 20.92c0-7.81-5.21-13.52-11.84-13.52-6.72 0-12.35 5.71-12.35 13.52 0 7.73 5.63 13.36 12.35 13.36 6.63 0 11.84-5.63 11.84-13.36z"/>
+      <path fill="#4285F4" d="M225 3v65h-9.5V3h9.5z"/>
+      <path fill="#34A853" d="M262.02 54.48l7.56 5.04c-2.44 3.61-8.32 9.83-18.48 9.83-12.6 0-22.01-9.74-22.01-22.18 0-13.19 9.49-22.18 20.92-22.18 11.51 0 17.14 9.16 18.98 14.11l1.01 2.52-29.65 12.28c2.27 4.45 5.8 6.72 10.75 6.72 4.96 0 8.4-2.44 10.92-6.14zm-23.27-7.98l19.82-8.23c-1.09-2.77-4.37-4.7-8.23-4.7-4.95 0-11.84 4.37-11.59 12.93z"/>
+      <path fill="#EA4335" d="M35.29 41.41V32H67c.31 1.64.47 3.58.47 5.68 0 7.06-1.93 15.79-8.15 22.01-6.05 6.3-13.78 9.66-24.02 9.66C16.32 69.35.36 53.89.36 34.91.36 15.93 16.32.47 35.3.47c10.5 0 17.98 4.12 23.6 9.49l-6.64 6.64c-4.03-3.78-9.49-6.72-16.97-6.72-13.86 0-24.7 11.17-24.7 25.03 0 13.86 10.84 25.03 24.7 25.03 8.99 0 14.11-3.61 17.39-6.89 2.66-2.66 4.41-6.46 5.1-11.65l-22.49.01z"/>
+    </svg>`;
+
+    const APPS_GRID_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+      <circle cx="6" cy="6" r="1.8"/><circle cx="12" cy="6" r="1.8"/><circle cx="18" cy="6" r="1.8"/>
+      <circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/>
+      <circle cx="6" cy="18" r="1.8"/><circle cx="12" cy="18" r="1.8"/><circle cx="18" cy="18" r="1.8"/>
+    </svg>`;
+
+    const SEARCH_ICO_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>
+    </svg>`;
+
+    const MIC_SVG = `<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+      <path fill="#4285F4" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/>
+      <path fill="#34A853" d="M11 19.93V22h2v-2.07a7.01 7.01 0 0 1-2 0z"/>
+      <path fill="#FBBC05" d="M7.05 15.54A6.97 6.97 0 0 1 5 12h2a5 5 0 0 0 1.46 3.54l-1.41 1.41c0 .01 0 .01 0 0z"/>
+      <path fill="#EA4335" d="M17 12c0 2.76-2.24 5-5 5-1.38 0-2.63-.56-3.54-1.46l-1.41 1.41A6.98 6.98 0 0 0 12 19a7 7 0 0 0 7-7h-2z"/>
+    </svg>`;
+
+    const LENS_SVG = `<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+      <path fill="#4285F4" d="M17 7h-2.1l-1.1-1.3a1 1 0 0 0-.77-.36h-2.06a1 1 0 0 0-.77.36L9.1 7H7a3 3 0 0 0-3 3v3h2v-3a1 1 0 0 1 1-1h2.57l1.13-1.34a.5.5 0 0 1 .38-.16h1.84a.5.5 0 0 1 .38.16L14.43 9H17a1 1 0 0 1 1 1v2h2v-2a3 3 0 0 0-3-3z"/>
+      <path fill="#EA4335" d="M7 17h4v2H7a3 3 0 0 1-3-3v-3h2v3a1 1 0 0 0 1 1z"/>
+      <path fill="#FBBC05" d="M12 10.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"/>
+      <circle cx="17.5" cy="17.5" r="2.2" fill="#34A853"/>
+    </svg>`;
+
+    const PENCIL_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+    </svg>`;
+
+    const SHORTCUTS = [
+      {
+        label: 'GitHub',
+        href: LINKS.github,
+        icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="#24292F" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 12 6.8c.85 0 1.7.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>`,
+      },
+      {
+        label: 'LinkedIn',
+        href: LINKS.linkedin,
+        icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#0A66C2"/><path d="M7.5 10.2v6.3M7.5 7.4v.1M11.2 16.5v-6.3m0 2.6c0-1.6 1.1-2.6 2.5-2.6 1.4 0 2.4 1 2.4 2.7v3.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>`,
+      },
+      {
+        label: 'Portfolio',
+        href: LINKS.portfolioRepo,
+        icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2f78de" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+      },
+      {
+        label: 'Projects',
+        internal: 'projects',
+        icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="#4285F4" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H9l2 2h7.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11z"/></svg>`,
+      },
+      {
+        label: 'Gmail',
+        href: GMAIL_COMPOSE_URL,
+        icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#4285F4" d="M3 7.5V17a2 2 0 0 0 2 2h2v-7.2L3 8.8z"/><path fill="#34A853" d="M21 7.5V17a2 2 0 0 1-2 2h-2v-7.2l4-3z"/><path fill="#FBBC05" d="M17 11.8l4-3V7a2 2 0 0 0-3.2-1.6L12 9.75l-5.8-4.35A2 2 0 0 0 3 7v1.8l4 3 5 3.75 5-3.75z"/><path fill="#EA4335" d="M12 13.75L7 10V19h10v-9l-5 3.75z" fill-opacity="0.12"/><path fill="#EA4335" d="M3 7a2 2 0 0 1 3.2-1.6L12 9.75l5.8-4.35A2 2 0 0 1 21 7v1.8l-9 6.75L3 8.8V7z"/></svg>`,
+      },
     ];
 
     let tabCounter = 1;
+    let frostTheme = false;
     let tabs = [
       {
         id: tabCounter++,
@@ -485,16 +558,8 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     ];
     let activeTabId = tabs[0].id;
 
-    try {
-      const savedUrl = localStorage.getItem('ws01_chrome_url');
-      if (savedUrl && savedUrl !== 'about:newtab') {
-        tabs[0].history = [savedUrl];
-        tabs[0].title = savedUrl.includes('google.com') ? 'Google' : savedUrl.replace(/^https?:\/\//, '').slice(0, 22);
-      }
-    } catch {}
-
     body.innerHTML = `
-      <div class="chrome">
+      <div class="chrome" data-chrome-root>
         <div class="chrome__tabs" data-ctabs></div>
         <div class="chrome__toolbar">
           <div class="chrome__nav">
@@ -503,7 +568,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
             <button type="button" class="chrome__icon-btn" data-cact="reload" aria-label="Reload">${ICONS.refresh}</button>
             <button type="button" class="chrome__icon-btn" data-cact="home" aria-label="Home">${ICONS.home}</button>
           </div>
-          <input type="text" class="chrome__url" data-curl spellcheck="false" autocomplete="off" placeholder="Search Google or type a URL" />
+          <input type="text" class="chrome__url" data-curl spellcheck="false" autocomplete="off" placeholder="Search Google or type a URL" aria-label="Search Google or type a URL" />
         </div>
         <div class="chrome__bookmarks">
           ${bookmarks
@@ -514,34 +579,35 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       </div>
     `;
 
+    const chromeRoot = body.querySelector('[data-chrome-root]');
     const tabsEl = body.querySelector('[data-ctabs]');
     const urlInput = body.querySelector('[data-curl]');
     const stageEl = body.querySelector('[data-cstage]');
 
     const getActive = () => tabs.find((t) => t.id === activeTabId) || tabs[0];
 
-    const normalizeUrl = (raw) => {
+    const openExternal = (url) => {
+      chromeRoot.dataset.lastSearchUrl = url;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    const normalizeInput = (raw) => {
       const trimmed = raw.trim();
-      if (!trimmed || trimmed === 'about:newtab') return { iframeUrl: 'about:newtab', display: '' };
-      if (/^https?:\/\//i.test(trimmed)) {
-        const lower = trimmed.toLowerCase();
-        if (lower.includes('google.com') && !lower.includes('igu=1')) {
-          return { iframeUrl: HOME_URL, display: 'https://www.google.com' };
-        }
-        return { iframeUrl: trimmed, display: trimmed };
+      if (!trimmed || trimmed === 'about:newtab') return { type: 'newtab', url: 'about:newtab' };
+      if (/^https?:\/\//i.test(trimmed)) return { type: 'url', url: trimmed };
+      if (trimmed.includes('.') && !trimmed.includes(' ')) return { type: 'url', url: `https://${trimmed}` };
+      return { type: 'search', url: `https://www.google.com/search?q=${encodeURIComponent(trimmed)}` };
+    };
+
+    const handleSearchOrUrl = (raw) => {
+      const res = normalizeInput(raw);
+      if (res.type === 'newtab') {
+        navigate('about:newtab');
+      } else if (res.type === 'search') {
+        openExternal(res.url);
+      } else {
+        navigate(res.url);
       }
-      if (trimmed.includes('.') && !trimmed.includes(' ')) {
-        const full = `https://${trimmed}`;
-        if (full.toLowerCase().includes('google.com')) {
-          return { iframeUrl: HOME_URL, display: 'https://www.google.com' };
-        }
-        return { iframeUrl: full, display: full };
-      }
-      const q = encodeURIComponent(trimmed);
-      return {
-        iframeUrl: `https://en.wikipedia.org/w/index.php?search=${q}`,
-        display: `https://en.wikipedia.org/w/index.php?search=${q}`,
-      };
     };
 
     const renderTabs = () => {
@@ -585,43 +651,107 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       const tab = getActive();
       const current = tab.history[tab.histIdx];
       renderTabs();
-      urlInput.value = current === 'about:newtab' ? '' : current === HOME_URL ? 'https://www.google.com' : current;
+      urlInput.value = current === 'about:newtab' ? '' : current;
 
       if (current === 'about:newtab') {
         stageEl.innerHTML = `
-          <div class="chrome__start">
-            <h2>Sandhya RJ</h2>
-            <p class="chrome__start-sub">Quick links and embeddable web search</p>
-            <form class="chrome__start-search" data-cstart-form>
-              <input type="text" placeholder="Search Wikipedia or enter a URL" data-cstart-input />
-              <button type="submit" class="os-btn os-btn--sm">Go</button>
-            </form>
-            <div class="chrome__start-grid">
-              <button type="button" class="chrome__tile" data-tile-url="${LINKS.github}">
-                <strong>GitHub</strong><span>github.com/sandhya-rj</span>
-              </button>
-              <button type="button" class="chrome__tile" data-tile-url="${LINKS.linkedin}">
-                <strong>LinkedIn</strong><span>in/sandhya-rj</span>
-              </button>
-              <button type="button" class="chrome__tile" data-tile-url="${LINKS.portfolioRepo}">
-                <strong>Portfolio Repo</strong><span>Sandhya-RJ-Portfolio</span>
-              </button>
-              <button type="button" class="chrome__tile" data-tile-open="projects">
-                <strong>Projects</strong><span>4 flagship builds</span>
-              </button>
-            </div>
+          <div class="gntp ${frostTheme ? 'is-frost' : ''}" data-gntp>
+            <header class="gntp__top">
+              <a class="gntp__top-link" href="${GMAIL_COMPOSE_URL}" target="_blank" rel="noopener noreferrer">Gmail</a>
+              <a class="gntp__top-link" href="${IMAGES_URL}" target="_blank" rel="noopener noreferrer">Images</a>
+              <div class="gntp__apps-wrap">
+                <button type="button" class="gntp__apps-btn" data-gntp-apps aria-label="Google apps" aria-expanded="false">${APPS_GRID_SVG}</button>
+                <div class="gntp__apps-pop" data-gntp-pop hidden>
+                  <a href="${LINKS.github}" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <a href="${LINKS.linkedin}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+                  <button type="button" data-gntp-open="projects">Projects</button>
+                  <button type="button" data-gntp-open="about">About</button>
+                  <a href="${GMAIL_COMPOSE_URL}" target="_blank" rel="noopener noreferrer">Gmail</a>
+                </div>
+              </div>
+              <span class="gntp__avatar" aria-label="Sandhya RJ">S</span>
+            </header>
+
+            <main class="gntp__center">
+              ${GOOGLE_WORDMARK_SVG}
+              <form class="gntp__search" data-gntp-form role="search">
+                <span class="gntp__search-ico" aria-hidden="true">${SEARCH_ICO_SVG}</span>
+                <input
+                  type="text"
+                  class="gntp__search-input"
+                  data-gntp-input
+                  placeholder="Search Google or type a URL"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Search Google or type a URL"
+                />
+                <span class="gntp__search-tools" aria-hidden="true">
+                  <span class="gntp__tool-ico">${MIC_SVG}</span>
+                  <span class="gntp__tool-ico">${LENS_SVG}</span>
+                </span>
+              </form>
+
+              <nav class="gntp__shortcuts" aria-label="Shortcuts">
+                ${SHORTCUTS.map((s) =>
+                  s.internal
+                    ? `<button type="button" class="gntp__shortcut" data-gntp-open="${s.internal}">
+                        <span class="gntp__sc-badge">${s.icon}</span>
+                        <span class="gntp__sc-label">${escapeHtml(s.label)}</span>
+                      </button>`
+                    : `<a class="gntp__shortcut" href="${s.href}" target="_blank" rel="noopener noreferrer">
+                        <span class="gntp__sc-badge">${s.icon}</span>
+                        <span class="gntp__sc-label">${escapeHtml(s.label)}</span>
+                      </a>`
+                ).join('')}
+              </nav>
+            </main>
+
+            <button type="button" class="gntp__customize" data-gntp-customize>
+              ${PENCIL_SVG}
+              <span>Customize Chrome</span>
+            </button>
           </div>
         `;
-        stageEl.querySelector('[data-cstart-form]').addEventListener('submit', (e) => {
+
+        const gntpEl = stageEl.querySelector('[data-gntp]');
+        const form = stageEl.querySelector('[data-gntp-form]');
+        const input = stageEl.querySelector('[data-gntp-input]');
+        const appsBtn = stageEl.querySelector('[data-gntp-apps]');
+        const appsPop = stageEl.querySelector('[data-gntp-pop]');
+        const customizeBtn = stageEl.querySelector('[data-gntp-customize]');
+
+        form.addEventListener('submit', (e) => {
           e.preventDefault();
-          const val = stageEl.querySelector('[data-cstart-input]').value;
-          navigate(val);
+          const val = input.value;
+          if (!val.trim()) return;
+          handleSearchOrUrl(val);
         });
-        stageEl.querySelectorAll('[data-tile-url]').forEach((b) => {
-          b.addEventListener('click', () => navigate(b.dataset.tileUrl));
+
+        appsBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = appsPop.hidden;
+          appsPop.hidden = !willOpen;
+          appsBtn.setAttribute('aria-expanded', String(willOpen));
         });
-        stageEl.querySelectorAll('[data-tile-open]').forEach((b) => {
-          b.addEventListener('click', () => openApp(b.dataset.tileOpen));
+
+        gntpEl.addEventListener('click', (e) => {
+          if (!e.target.closest('.gntp__apps-wrap')) {
+            appsPop.hidden = true;
+            appsBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+
+        stageEl.querySelectorAll('[data-gntp-open]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            appsPop.hidden = true;
+            appsBtn.setAttribute('aria-expanded', 'false');
+            openApp(btn.dataset.gntpOpen);
+          });
+        });
+
+        customizeBtn.addEventListener('click', () => {
+          frostTheme = !frostTheme;
+          gntpEl.classList.toggle('is-frost', frostTheme);
         });
         return;
       }
@@ -650,27 +780,19 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       stageEl.innerHTML = `<iframe class="chrome__iframe" src="${escapeHtml(current)}" title="Chrome Browser" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>`;
     };
 
-    const navigate = (raw) => {
-      const { iframeUrl, display } = normalizeUrl(raw);
+    const navigate = (url) => {
+      const target = !url || url === 'about:newtab' ? 'about:newtab' : url;
       const tab = getActive();
       tab.history = tab.history.slice(0, tab.histIdx + 1);
-      tab.history.push(iframeUrl);
+      tab.history.push(target);
       tab.histIdx = tab.history.length - 1;
-      tab.title =
-        iframeUrl === 'about:newtab'
-          ? 'New Tab'
-          : iframeUrl === HOME_URL
-          ? 'Google'
-          : display.replace(/^https?:\/\//, '').slice(0, 22);
-      try {
-        localStorage.setItem('ws01_chrome_url', iframeUrl);
-      } catch {}
+      tab.title = target === 'about:newtab' ? 'New Tab' : target.replace(/^https?:\/\//, '').slice(0, 22);
       renderView();
     };
 
     urlInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        navigate(urlInput.value);
+        handleSearchOrUrl(urlInput.value);
         urlInput.blur();
       }
     });
@@ -688,7 +810,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         } else if (act === 'reload') {
           renderView();
         } else if (act === 'home') {
-          navigate(HOME_URL);
+          navigate('about:newtab');
         }
       });
     });
