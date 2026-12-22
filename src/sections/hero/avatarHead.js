@@ -671,10 +671,6 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
     setPortalMode(enabled) {
       portalMode = Boolean(enabled);
       applyResponsivePlacement();
-      if (portalMode) {
-        targetTheme = 1;
-        currentTheme = 1;
-      }
       if (ready && renderer && scene && camera) {
         if (shaderMat) shaderMat.uniforms.uTheme.value = currentTheme;
         renderer.render(scene, camera);

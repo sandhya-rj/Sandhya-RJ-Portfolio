@@ -2,7 +2,7 @@ import { createFlutedBg } from './flutedBg.js';
 import { createAvatarHead } from './avatarHead.js';
 import { createSystemsMesh } from './systemsMesh.js';
 
-const AUTO_DIVE_MS = 3600;
+const AUTO_DIVE_MS = 4200;
 const ACT_3_THRESHOLD = 0.90;
 const RESUME_PDF_URL = null;
 const RESUME_TOAST_MESSAGE = 'Resume PDF uploading soon — explore builds inside Workstation';
@@ -124,6 +124,7 @@ export function initHero(
     canvas: systemsCanvas,
     cardsContainer: systemsCards,
     vignetteEl: systemsVignette,
+    initialTheme: isNight ? 1 : 0,
     onSelectProject: (projectId) => {
       stopAutoDive();
       onSelectProject?.(projectId);
@@ -170,6 +171,7 @@ export function initHero(
     } else {
       fluted.pause();
       avatar.setPortalMode(true);
+      avatar.setTheme(isNight ? 1 : 0, true);
       systems.resume();
       avatar.resume();
     }
@@ -316,7 +318,8 @@ export function initHero(
     }
     const v = isNight ? 1 : 0;
     fluted.setTheme(v, instant);
-    if (currentAct === 1) avatar.setTheme(v, instant);
+    systems.setTheme(v, instant);
+    if (currentAct === 1 || currentAct === 3) avatar.setTheme(v, instant);
   };
 
   applyTheme(isNight, true);
