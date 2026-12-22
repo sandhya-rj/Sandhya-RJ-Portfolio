@@ -1,10 +1,13 @@
+export const VSCODE_GITHUB_REPO = 'sandhya-rj/Litmus';
+export const SPOTIFY_EMBED_URL = 'https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ?utm_source=generator&theme=0';
+
 export const LINKS = {
   github: 'https://github.com/sandhya-rj',
   linkedin: 'https://www.linkedin.com/in/sandhya-rj/',
   portfolioRepo: 'https://github.com/sandhya-rj/Sandhya-RJ-Portfolio',
   email: 'sandhyarj777@gmail.com',
   roblox: '@sandythebrat',
-  spotifyEmbed: 'https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ?utm_source=generator&theme=0',
+  spotifyEmbed: SPOTIFY_EMBED_URL,
   spotifyUrl: 'https://open.spotify.com/playlist/37i9dQZF1DWZeKCadgRdKQ',
 };
 
