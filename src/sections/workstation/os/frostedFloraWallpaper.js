@@ -62,21 +62,21 @@ const GARDEN_BG_FRAG = /* glsl */ `
     float lamp = exp(-d2 / (r * r * 1.45));
     float wide = exp(-d2 / (r * r * 4.8));
 
-    // Deep atmospheric nocturnal conservatory backdrop
-    vec3 base = mix(uAir, uAir + uLightCol * 0.42, wide);
-    base += uLightCol * lamp * 0.72;
+    // Airy sunlit ice-blue conservatory backdrop (cerulean shadows -> pastel ice glow)
+    vec3 base = mix(uAir, uLightCol, wide * 0.56);
+    base = mix(base, vec3(0.76, 0.89, 1.0), lamp * 0.34);
 
-    // Subtle upper twilight lift so hanging vines silhouette gently
-    float topGrad = smoothstep(0.45, 1.0, vUv.y);
-    base += uLightCol * topGrad * 0.16;
+    // Gentle upper frost-sky lift so canopy vines float in luminous pastel ice air
+    float topGrad = smoothstep(0.42, 1.0, vUv.y);
+    base = mix(base, vec3(0.68, 0.84, 0.99), topGrad * 0.22);
 
     // Soft drifting background haze clouds (cool glacial mist)
     float n1 = fbm(vec2(vUv.x * 2.6 + uTime * 0.018, vUv.y * 1.8 - uTime * 0.008));
     float n2 = fbm(vec2(vUv.x * 4.2 - uTime * 0.014, vUv.y * 2.8 + 4.1));
-    float haze = smoothstep(0.32, 0.85, n1 * 0.65 + n2 * 0.35);
-    base += mix(uLightCol * 0.34, vec3(0.46, 0.72, 0.96), 0.42) * haze * 0.22;
+    float haze = smoothstep(0.32, 0.84, n1 * 0.65 + n2 * 0.35);
+    base = mix(base, vec3(0.82, 0.92, 1.0), haze * 0.22);
 
-    gl_FragColor = vec4(base, 1.0);
+    gl_FragColor = vec4(clamp(base, 0.0, 1.0), 1.0);
   }
 `;
 
@@ -129,16 +129,29 @@ const FLORA_FRAG = /* glsl */ `
   void main() {
     vec4 c = texture2D(uMap, vUv);
     if (c.a < 0.015) discard;
-    vec3 rgb = c.rgb * uTint;
-    float lum = dot(rgb, vec3(0.299, 0.587, 0.114));
-    rgb = mix(rgb, vec3(lum), uMute);
-    // Gentle cool glacial shift: preserves crisp white/pearl petals while cooling warm shadows
-    vec3 cooled = rgb * vec3(0.86, 0.96, 1.08);
-    rgb = mix(cooled, rgb, smoothstep(0.55, 0.96, lum) * 0.45);
-    // Subtle translucent rim/backlight lift through petals
-    rgb += uLightCol * (0.14 + 0.20 * vT) * uGlowAmt * (0.28 + lum);
+    vec3 src = c.rgb;
+    float srcLum = dot(src, vec3(0.299, 0.587, 0.114));
+
+    // Remap luminance into an airy ice-blue botanical ramp (zero dark navy / black):
+    // deep stems/shadows -> cerulean-glacier (#4F8FD6), petal shadows -> pale periwinkle (#7BB8EE),
+    // bright petals -> crisp luminous frost-white (#F6FBFF -> #FFFFFF)
+    vec3 shadowCol = vec3(0.31, 0.56, 0.84);
+    vec3 midCol = vec3(0.49, 0.72, 0.94);
+    vec3 highCol = vec3(0.975, 0.992, 1.0);
+    vec3 ramp = mix(shadowCol, midCol, smoothstep(0.06, 0.44, srcLum));
+    ramp = mix(ramp, highCol, smoothstep(0.44, 0.82, srcLum));
+
+    // Preserve natural subtle petal hues and crisp crease separation
+    vec3 tinted = src * uTint;
+    float tLum = dot(tinted, vec3(0.299, 0.587, 0.114));
+    tinted = mix(tinted, vec3(tLum), uMute * 0.48);
+    vec3 lifted = max(tinted, ramp * 0.84);
+    vec3 rgb = mix(ramp, lifted, 0.52);
+
+    // Subtle sunlit backlight glow through translucent petal edges only
+    rgb = mix(rgb, highCol, (0.03 + 0.08 * vT) * uGlowAmt * smoothstep(0.42, 0.94, srcLum));
     rgb = mix(rgb, uAir, uPale);
-    gl_FragColor = vec4(rgb, c.a * uAlpha);
+    gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), c.a * uAlpha);
   }
 `;
 
@@ -528,11 +541,12 @@ const GLASS_FRAG = /* glsl */ `
   }
 
   vec3 dropLight(vec3 col, vec2 n, float h, float m, float rad) {
-    col *= 1.0 - uRim * m * smoothstep(0.5, 1.0, length(n)) * 0.65 * smoothstep(1.2, 4.0, rad);
+    // Soft glacial-blue droplet rim (keeps droplets crisp over light ice-blue mist without gray dirt)
+    vec3 rimCol = mix(col, vec3(0.36, 0.62, 0.88), uRim * m * smoothstep(0.5, 1.0, length(n)) * 0.52 * smoothstep(1.2, 4.0, rad));
     vec3 n3 = normalize(vec3(n * 1.5, max(h, 0.04)));
-    float spec1 = pow(max(dot(n3, normalize(vec3(-0.42, -0.62, 0.9))), 0.0), 40.0);
-    float spec2 = pow(max(dot(n3, normalize(vec3(0.52, 0.34, 0.78))), 0.0), 18.0) * 0.26;
-    return col + uShine * m * (spec1 + spec2);
+    float spec1 = pow(max(dot(n3, normalize(vec3(-0.42, -0.62, 0.9))), 0.0), 36.0);
+    float spec2 = pow(max(dot(n3, normalize(vec3(0.52, 0.34, 0.78))), 0.0), 16.0) * 0.32;
+    return rimCol + uShine * m * (spec1 + spec2);
   }
 
   vec2 coverUv(vec2 uv) {
@@ -633,11 +647,11 @@ const GLASS_FRAG = /* glsl */ `
 
     vec3 col = mix(clearCol, spreadCol, fog0 * (1.0 - cleared * 0.95));
 
-    // Subtle atmospheric veil harmonized to icy-blue frosted glass
-    vec3 veil = uVeilCol * (0.92 + uGlow * backLight(vec2(uv.x, 1.0 - uv.y)) * uLightTint * 2.2);
-    col = mix(col, veil, fog0 * (1.0 - cleared * 0.94) * uVeil);
+    // Airy frost-ice mist veil harmonized to sunlit ice-blue glass
+    vec3 veil = mix(uVeilCol, uLightTint, clamp(0.28 + uGlow * backLight(vec2(uv.x, 1.0 - uv.y)) * 1.6, 0.0, 0.85));
+    col = mix(col, veil, fog0 * (1.0 - cleared * 0.95) * uVeil);
 
-    // Delicate hairline glossy wipe streaks aligned with stroke direction
+    // Subtle glossy wipe streaks & crisp frost-rim ridge so wiped trails read clearly over light glass
     if (cleared > 0.02 && uStreak > 0.0) {
       float a = 0.5 * atan(glass.b, glass.g);
       vec2 dir = vec2(cos(a), sin(a));
@@ -646,22 +660,29 @@ const GLASS_FRAG = /* glsl */ `
         mod(dot(px, dir) * 0.016, 289.0)
       ));
       float edgeGlow = smoothstep(0.04, 0.34, cleared) * smoothstep(0.92, 0.38, cleared);
-      col = mix(col, veil * 1.38 + vec3(0.14, 0.22, 0.32), uStreak * cleared * smoothstep(0.42, 0.84, st) * 0.34);
-      col += vec3(0.12, 0.18, 0.26) * edgeGlow * 0.28;
+      col = mix(col, vec3(0.94, 0.98, 1.0), uStreak * cleared * smoothstep(0.42, 0.84, st) * 0.28);
+      // Noticeable contrast boost inside cleared trail so petals & glacial shadows pop beneath the mist
+      col = mix(col, (col - 0.64) * 1.32 + 0.60, cleared * 0.58);
+      col += vec3(0.08, 0.12, 0.16) * edgeGlow * 0.24;
     }
 
     // Crisp droplet refraction caustics and dual specular highlights
-    col += uCaustic * caustic * vec3(0.32, 0.44, 0.58);
+    col += uCaustic * caustic * vec3(0.26, 0.36, 0.46);
     col = dropLight(col, n, h, m, rad);
 
-    // Gentle icy-blue edge vignette only (zero black scalloped border!)
+    // Gentle airy cerulean-ice edge vignette (zero dark navy/black border)
     vec2 vc = (uv - 0.5) * vec2(1.0, 1.08);
-    float vig = 1.0 - smoothstep(0.50, 0.98, dot(vc, vc) * 1.10) * 0.18;
-    col *= vig;
+    float vig = smoothstep(0.48, 1.02, dot(vc, vc) * 1.06) * 0.18;
+    col = mix(col, vec3(0.44, 0.70, 0.94), vig);
 
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
 `;
+
+function srgbColor(hex) {
+  const n = typeof hex === 'string' ? parseInt(hex.slice(1), 16) : hex;
+  return new THREE.Color(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+}
 
 function pointToSegDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax;
@@ -675,14 +696,14 @@ function pointToSegDist(px, py, ax, ay, bx, by) {
 // Normalized coordinates: x in [0..1], y in [0..1] (0 = bottom, 1 = top)
 // zOrder: low = deep background, high = hero foreground
 const GARDEN_LAYOUT = [
-  // Deep ferns, palms & frost-eucalyptus anchors (framing the full widescreen height)
-  { file: 'flora-19.webp', x: 0.06, y: -0.06, h: 1.12, hold: [0.5, 0.04], hang: 0, rot: 0.09, flip: 1, mute: 0.32, alpha: 0.90, tint: '#79a8cc', swayAmp: 0.026, swayFreq: 0.25, phase: 0.4, glow: 0.42 },
-  { file: 'flora-19.webp', x: 0.94, y: -0.06, h: 1.14, hold: [0.5, 0.04], hang: 0, rot: -0.10, flip: -1, mute: 0.34, alpha: 0.88, tint: '#71a0c4', swayAmp: 0.024, swayFreq: 0.23, phase: 1.9, glow: 0.40 },
-  { file: 'flora-18.webp', x: 0.24, y: -0.04, h: 0.74, hold: [0.5, 0.06], hang: 0, rot: -0.05, flip: 1, mute: 0.28, alpha: 0.88, tint: '#7fb3c8', swayAmp: 0.032, swayFreq: 0.30, phase: 0.9, glow: 0.34 },
-  { file: 'flora-17.webp', x: 0.76, y: -0.05, h: 0.72, hold: [0.5, 0.08], hang: 0, rot: 0.04, flip: -1, mute: 0.30, alpha: 0.88, tint: '#76aab8', swayAmp: 0.030, swayFreq: 0.28, phase: 2.3, glow: 0.32 },
-  { file: 'flora-20.webp', x: 0.16, y: -0.02, h: 0.38, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.36, alpha: 0.88, tint: '#638fa4', swayAmp: 0.008, swayFreq: 0.18, phase: 0.2, glow: 0.18 },
-  { file: 'flora-21.webp', x: 0.50, y: -0.02, h: 0.28, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.38, alpha: 0.86, tint: '#5d889c', swayAmp: 0.006, swayFreq: 0.16, phase: 1.1, glow: 0.20 },
-  { file: 'flora-20.webp', x: 0.86, y: -0.03, h: 0.36, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: -1, mute: 0.36, alpha: 0.88, tint: '#618aa0', swayAmp: 0.007, swayFreq: 0.17, phase: 2.7, glow: 0.18 },
+  // Deep ferns, palms & frost-eucalyptus anchors (soft cerulean-glacier framing)
+  { file: 'flora-19.webp', x: 0.06, y: -0.06, h: 1.12, hold: [0.5, 0.04], hang: 0, rot: 0.09, flip: 1, mute: 0.32, alpha: 0.90, tint: '#7eb7eb', swayAmp: 0.026, swayFreq: 0.25, phase: 0.4, glow: 0.42 },
+  { file: 'flora-19.webp', x: 0.94, y: -0.06, h: 1.14, hold: [0.5, 0.04], hang: 0, rot: -0.10, flip: -1, mute: 0.34, alpha: 0.88, tint: '#78b2e8', swayAmp: 0.024, swayFreq: 0.23, phase: 1.9, glow: 0.40 },
+  { file: 'flora-18.webp', x: 0.24, y: -0.04, h: 0.74, hold: [0.5, 0.06], hang: 0, rot: -0.05, flip: 1, mute: 0.28, alpha: 0.88, tint: '#8dc4f2', swayAmp: 0.032, swayFreq: 0.30, phase: 0.9, glow: 0.34 },
+  { file: 'flora-17.webp', x: 0.76, y: -0.05, h: 0.72, hold: [0.5, 0.08], hang: 0, rot: 0.04, flip: -1, mute: 0.30, alpha: 0.88, tint: '#86bfef', swayAmp: 0.030, swayFreq: 0.28, phase: 2.3, glow: 0.32 },
+  { file: 'flora-20.webp', x: 0.16, y: -0.02, h: 0.38, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.36, alpha: 0.88, tint: '#70a8df', swayAmp: 0.008, swayFreq: 0.18, phase: 0.2, glow: 0.18 },
+  { file: 'flora-21.webp', x: 0.50, y: -0.02, h: 0.28, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: 1, mute: 0.38, alpha: 0.86, tint: '#6ca4dc', swayAmp: 0.006, swayFreq: 0.16, phase: 1.1, glow: 0.20 },
+  { file: 'flora-20.webp', x: 0.86, y: -0.03, h: 0.36, hold: [0.5, 0.05], hang: 0, rot: 0.0, flip: -1, mute: 0.36, alpha: 0.88, tint: '#72a9e0', swayAmp: 0.007, swayFreq: 0.17, phase: 2.7, glow: 0.18 },
 
   // Mid-ground lush icy-blue & periwinkle flower bunches filling the horizon & upper third
   { file: 'flora-10.webp', x: 0.18, y: -0.04, h: 1.02, hold: [0.5, 0.05], hang: 0, rot: 0.05, flip: 1, mute: 0.16, alpha: 0.96, tint: '#b8d8ff', swayAmp: 0.034, swayFreq: 0.33, phase: 1.5, glow: 0.58 },
@@ -736,7 +757,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     });
   } catch {
     canvas.style.background =
-      'radial-gradient(ellipse 68% 60% at 50% 68%, rgba(44, 58, 128, 0.55) 0%, transparent 65%), #060912';
+      'radial-gradient(ellipse 68% 60% at 50% 60%, #d8eeff 0%, #9ad0fa 52%, #5698dc 100%)';
     return {
       element: canvas,
       pause() {},
@@ -784,8 +805,8 @@ export function createFrostedFloraWallpaper(container, options = {}) {
       uSize: { value: new THREE.Vector2(gardenW, gardenH) },
       uLight: { value: new THREE.Vector2(0.5, 0.78) },
       uLightSize: { value: 0.42 },
-      uLightCol: { value: new THREE.Color('#4ca4f6') },
-      uAir: { value: new THREE.Color('#0c2444') },
+      uLightCol: { value: srgbColor('#9bd0fc') },
+      uAir: { value: srgbColor('#5698dc') },
     },
     vertexShader: QUAD_VERT,
     fragmentShader: GARDEN_BG_FRAG,
@@ -802,8 +823,8 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     uniforms: {
       uTime: { value: 0 },
       uSize: { value: new THREE.Vector2(gardenW, gardenH) },
-      uMistCol: { value: new THREE.Color('#78b4ea') },
-      uOpacity: { value: 0.24 },
+      uMistCol: { value: srgbColor('#d8eeff') },
+      uOpacity: { value: 0.22 },
     },
     vertexShader: QUAD_VERT,
     fragmentShader: GARDEN_MIST_FRAG,
@@ -878,13 +899,13 @@ export function createFrostedFloraWallpaper(container, options = {}) {
         uFlip: { value: spec.flip },
         uSway: { value: 0 },
         uView: { value: new THREE.Vector2(gardenW, gardenH) },
-        uTint: { value: new THREE.Color(spec.tint) },
+        uTint: { value: srgbColor(spec.tint) },
         uAlpha: { value: spec.alpha },
         uMute: { value: spec.mute },
         uPale: { value: 0.04 },
-        uAir: { value: new THREE.Color('#102e54') },
+        uAir: { value: srgbColor('#7bb8ee') },
         uGlowAmt: { value: spec.glow },
-        uLightCol: { value: new THREE.Color('#74bfff') },
+        uLightCol: { value: srgbColor('#edf7ff') },
       },
       vertexShader: FLORA_VERT,
       fragmentShader: FLORA_FRAG,
@@ -922,7 +943,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
         uPos: { value: new THREE.Vector2(bx * gardenW, by * gardenH) },
         uRadius: { value: radius },
         uView: { value: new THREE.Vector2(gardenW, gardenH) },
-        uColor: { value: new THREE.Color(i % 3 === 0 ? '#eef8ff' : '#96d9ff') },
+        uColor: { value: srgbColor(i % 3 === 0 ? '#ffffff' : '#d8eeff') },
         uAlpha: { value: 0.45 },
       },
       vertexShader: BOKEH_VERT,
@@ -964,7 +985,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
         uRot: { value: 0 },
         uView: { value: new THREE.Vector2(gardenW, gardenH) },
         uAlpha: { value: 0.92 },
-        uTint: { value: new THREE.Color(ws.tint) },
+        uTint: { value: srgbColor(ws.tint) },
       },
       vertexShader: WING_VERT,
       fragmentShader: WING_FRAG,
@@ -1075,8 +1096,8 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     uLight: { value: new THREE.Vector2(0.5, 0.81) },
     uLightSize: { value: 0.38 },
     uGlow: { value: 0.18 },
-    uLightTint: { value: new THREE.Color('#88cbff') },
-    uVeilCol: { value: new THREE.Color('#5f99cf') },
+    uLightTint: { value: srgbColor('#edf7ff') },
+    uVeilCol: { value: srgbColor('#bfe2ff') },
     uHumid: { value: 0.96 },
     uDensity: { value: 0.92 },
     uVeil: { value: 0.22 },
