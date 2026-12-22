@@ -191,7 +191,7 @@ function renderTechStackHtml() {
     <div class="skills-pane">
       <div class="about-pane__head">
         <h2>Tech Stack</h2>
-        <span class="about-pane__file">offline local badges</span>
+        <span class="about-pane__file">stack.json</span>
       </div>
       <div class="skills-groups">
         ${TECH_STACK.map(
@@ -202,8 +202,8 @@ function renderTechStackHtml() {
               ${g.items
                 .map(
                   (it) => `
-                  <span class="skill-badge" style="--badge-color:${it.color};--badge-bg:${it.bg};">
-                    <img src="${it.icon}" alt="" width="16" height="16" aria-hidden="true" />
+                  <span class="skill-badge" style="--badge-color:${it.color};--badge-bg:${it.bg};"${it.title ? ` title="${escapeHtml(it.title)}"` : ''}>
+                    <span class="skill-badge__icon" aria-hidden="true">${renderStackIcon(it.iconKey)}</span>
                     <span>${escapeHtml(it.name)}</span>
                   </span>
                 `

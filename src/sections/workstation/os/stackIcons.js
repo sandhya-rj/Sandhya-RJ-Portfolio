@@ -107,6 +107,129 @@ export const STACK_ICONS = {
     <circle cx="12" cy="12" r="4.8" fill="#fff"/>
     <circle cx="12" cy="12" r="3.6" fill="#1A73E8"/>
   </svg>`,
+
+  a2a: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="6.2" cy="12" r="2.6" fill="#4F46E5"/>
+    <circle cx="17.8" cy="12" r="2.6" fill="#6366F1"/>
+    <path d="M9.6 9.8h4.8m-1.8-2l2 2-2 2M14.4 14.2H9.6m1.8 2l-2-2 2-2" stroke="#4F46E5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  langgraph: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M6.8 7.2h10.4M8.1 9.2l3.1 6.4M15.9 9.2l-3.1 6.4" stroke="#1C3C3C" stroke-width="1.75" stroke-linecap="round"/>
+    <circle cx="6.8" cy="7.2" r="2.4" fill="#1C3C3C"/>
+    <circle cx="17.2" cy="7.2" r="2.4" fill="#2A7B76"/>
+    <circle cx="12" cy="17.2" r="2.4" fill="#0F766E"/>
+  </svg>`,
+
+  graphiti: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect width="24" height="24" rx="5" fill="#0F172A"/>
+    <path d="M7.5 16.5l4.2-8.2 4.8 3.6-2.4 4.6" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M7.5 16.5h6.6" stroke="#818CF8" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="7.5" cy="16.5" r="2.1" fill="#38BDF8"/>
+    <circle cx="11.7" cy="8.3" r="2.1" fill="#A78BFA"/>
+    <circle cx="16.5" cy="11.9" r="2.1" fill="#2DD4BF"/>
+    <circle cx="14.1" cy="16.5" r="1.9" fill="#F8FAFC"/>
+  </svg>`,
+
+  llamacpp: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="2" y="2" width="20" height="20" rx="5" fill="#6D28D9"/>
+    <path d="M7.2 16.4V7.6h2.2v6.7h4.2v2.1H7.2zm7.2-5.4h3.2M16 9.4v3.2" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </svg>`,
+
+  postgresql: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M16.9 4.4c-1.8-.9-3.9-.6-5.2.5-1.4-1.1-3.5-1.4-5.2-.4C4.2 5.8 3.1 8.4 3.5 11c.3 2 1.4 3.8 2.9 5 .3.2.4.6.4 1l.1 2.2c0 .6.5 1.1 1.1 1.1h1c.6 0 1.1-.4 1.2-1l.3-1.9c.4.1.8.2 1.2.2s.8-.1 1.2-.2l.3 1.9c.1.6.6 1 1.2 1h1c.6 0 1.1-.5 1.1-1.1l.1-2.2c0-.4.2-.8.5-1 1.6-1.2 2.8-3 3.1-5 .4-2.6-.9-5.3-3.3-6.6z" fill="#336791"/>
+    <path d="M8.8 11.4c0 1.9.7 3.6 1.8 4.4.4.3.9.4 1.4.4s1-.1 1.4-.4c1.1-.8 1.8-2.5 1.8-4.4 0-1.2-.4-2.3-1.1-3-.6-.6-1.3-.9-2.1-.9s-1.5.3-2.1.9c-.7.7-1.1 1.8-1.1 3z" fill="#fff" fill-opacity="0.18"/>
+    <circle cx="9.4" cy="10.2" r="1.05" fill="#fff"/>
+    <circle cx="14.6" cy="10.2" r="1.05" fill="#fff"/>
+    <path d="M12 12.1c-.9 0-1.5.7-1.5 1.6v3.1c0 .7.6 1.2 1.2 1.2h.6c.7 0 1.2-.5 1.2-1.2v-3.1c0-.9-.6-1.6-1.5-1.6z" fill="#fff"/>
+    <path d="M7.2 7.2c-1 .7-1.6 1.9-1.5 3.1M16.8 7.2c1 .7 1.6 1.9 1.5 3.1" stroke="#B7D4EC" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+  </svg>`,
+
+  falkordb: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2.2L20.5 7v10L12 21.8 3.5 17V7L12 2.2z" fill="#E11D48"/>
+    <path d="M12 5.4l5.4 3.1v4.2l-5.4 3.1-5.4-3.1V8.5L12 5.4z" fill="#fff" fill-opacity="0.22"/>
+    <path d="M12 7.4v9.2M8.3 9.5l3.7 2.2 3.7-2.2" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <circle cx="12" cy="7.4" r="1.5" fill="#fff"/>
+    <circle cx="8.3" cy="9.5" r="1.5" fill="#fff"/>
+    <circle cx="15.7" cy="9.5" r="1.5" fill="#fff"/>
+    <circle cx="12" cy="16.6" r="1.5" fill="#FFE4E6"/>
+  </svg>`,
+
+  databricks: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2.6l8.6 4.8L12 12.2 3.4 7.4 12 2.6zm0 7.6l8.6 4.8-8.6 4.8-8.6-4.8 1.9-1.1 6.7 3.8 6.7-3.8-6.7-3.7z" fill="#FF3621"/>
+  </svg>`,
+
+  redis: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 19.6l-8.8-3.9 2.3-1L12 17.6l6.5-2.9 2.3 1L12 19.6z" fill="#A41E11"/>
+    <path d="M12 16l-8.8-3.9 2.3-1L12 14l6.5-2.9 2.3 1L12 16z" fill="#C92A1E"/>
+    <path d="M12 12.4L3.2 8.5 12 4.6l8.8 3.9-8.8 3.9z" fill="#DC382D"/>
+    <path d="M12 6.8l.9 1.6 1.8.2-1.3 1.2.3 1.8-1.7-.9-1.7.9.3-1.8-1.3-1.2 1.8-.2L12 6.8z" fill="#fff"/>
+  </svg>`,
+
+  playwright: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3.2 5.4c0-.8.6-1.4 1.4-1.4h6.8c.8 0 1.4.6 1.4 1.4v4.7c0 2.9-2.1 5.2-4.8 5.2s-4.8-2.3-4.8-5.2V5.4z" fill="#2EAD33"/>
+    <circle cx="6.2" cy="8.4" r="1.05" fill="#fff"/>
+    <circle cx="9.8" cy="8.4" r="1.05" fill="#fff"/>
+    <path d="M6.4 11.4c.8.8 2.4.8 3.2 0" stroke="#fff" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+    <path d="M11.2 9.4c0-.8.6-1.4 1.4-1.4h6.8c.8 0 1.4.6 1.4 1.4v4.7c0 2.9-2.1 5.2-4.8 5.2s-4.8-2.3-4.8-5.2V9.4z" fill="#E2574C"/>
+    <circle cx="14.2" cy="12.4" r="1.05" fill="#fff"/>
+    <circle cx="17.8" cy="12.4" r="1.05" fill="#fff"/>
+    <path d="M14.4 15.6c.8-.7 2.4-.7 3.2 0" stroke="#fff" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+  </svg>`,
+
+  cdp: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect width="24" height="24" rx="5" fill="#1D4ED8"/>
+    <polyline points="7.5 8.5 4 12 7.5 15.5" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="16.5 8.5 20 12 16.5 15.5" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="13.4" y1="6.8" x2="10.6" y2="17.2" stroke="#93C5FD" stroke-width="1.9" stroke-linecap="round"/>
+  </svg>`,
+
+  treesitter: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M12 20.5v-5m0 0l-5-4V7m5 4l5-4V7m-5 4V5.6" stroke="#2F7A3E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="4.8" r="2.1" fill="#4D8B55"/>
+    <circle cx="7" cy="6.2" r="2.1" fill="#63A86C"/>
+    <circle cx="17" cy="6.2" r="2.1" fill="#376B3E"/>
+  </svg>`,
+
+  docker: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="4.6" y="8.8" width="2.4" height="2.4" rx=".35" fill="#2496ED"/>
+    <rect x="7.6" y="8.8" width="2.4" height="2.4" rx=".35" fill="#2496ED"/>
+    <rect x="10.6" y="8.8" width="2.4" height="2.4" rx=".35" fill="#2496ED"/>
+    <rect x="7.6" y="5.8" width="2.4" height="2.4" rx=".35" fill="#2496ED"/>
+    <rect x="10.6" y="5.8" width="2.4" height="2.4" rx=".35" fill="#2496ED"/>
+    <rect x="13.6" y="8.8" width="2.4" height="2.4" rx=".35" fill="#2496ED"/>
+    <path d="M2.6 12.2h15.1c1.3 0 2.5-.6 3-1.7-.9-.4-1.9-.5-2.7-.2-.2-1.1-.9-1.9-1.8-2.3-.6.9-.5 2.1.2 2.9-.4.2-1 .3-1.5.3H2.6v1z" fill="#2496ED"/>
+    <path d="M2.4 13.1c.2 3.1 2.7 5.7 7.3 5.7 4.4 0 7.9-1.9 9.5-5.7H2.4z" fill="#2496ED"/>
+    <circle cx="6.2" cy="14.9" r=".7" fill="#fff"/>
+  </svg>`,
+
+  aws: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect width="24" height="24" rx="5" fill="#232F3E"/>
+    <path d="M5.6 14.3c3.5 2.6 8.3 2.8 11.9.7" stroke="#FF9900" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+    <path d="M16.2 13.6l2.3.5-.6 2.3" stroke="#FF9900" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="12" y="11.3" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="6.4" font-weight="800" fill="#fff" letter-spacing="-0.2">aws</text>
+  </svg>`,
+
+  githubactions: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="8.6" stroke="#2088FF" stroke-width="2"/>
+    <polygon points="10.2,8.1 16.2,12 10.2,15.9" fill="#2088FF"/>
+  </svg>`,
+
+  opentelemetry: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M10.4 4.2l9.4 9.4-2.1 2.1-9.4-9.4 2.1-2.1z" fill="#425CC7"/>
+    <circle cx="16.9" cy="7.1" r="2.6" fill="#F5A800"/>
+    <path d="M8.1 11.3l4.6 4.6-4.2 3.4c-.6.5-1.5.4-2-.1l-1.7-1.7c-.5-.5-.6-1.4-.1-2l3.4-4.2z" fill="#425CC7"/>
+    <circle cx="6.9" cy="17.1" r="1.4" fill="#F5A800"/>
+  </svg>`,
+
+  langsmith: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect width="24" height="24" rx="5" fill="#1C3C3C"/>
+    <path d="M6.2 15.2l3.6-4.8 3.2 3.4 4.8-6.4" stroke="#5EEAD4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <circle cx="6.2" cy="15.2" r="1.6" fill="#fff"/>
+    <circle cx="9.8" cy="10.4" r="1.5" fill="#5EEAD4"/>
+    <circle cx="13" cy="13.8" r="1.5" fill="#5EEAD4"/>
+    <circle cx="17.8" cy="7.4" r="1.8" fill="#FDE68A"/>
+  </svg>`,
 };
 
 export function renderStackIcon(key) {
