@@ -488,7 +488,8 @@ html[data-theme="night"] .hero__thought::after {
   text-transform: uppercase;
   text-decoration: none;
   text-shadow: none;
-  color: rgba(28, 66, 110, 0.86);
+  color: #0e2847;
+  opacity: 1;
   white-space: nowrap;
   pointer-events: auto;
   transition: color 180ms var(--ease-out), opacity 180ms var(--ease-out);
@@ -505,7 +506,7 @@ html[data-theme="night"] .hero__thought::after {
   vertical-align: super;
   line-height: 0;
   margin-left: 2px;
-  opacity: 0.82;
+  opacity: 1;
   letter-spacing: 0;
 }
 
