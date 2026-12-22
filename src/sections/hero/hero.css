@@ -706,8 +706,11 @@ html[data-theme="night"] .hud-toast,
   left: clamp(28px, 3.8vw, 56px);
   top: 50%;
   transform: translateY(-50%);
-  max-width: min(390px, 31vw);
+  max-width: min(410px, 31vw);
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   pointer-events: auto;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms var(--ease-out);
 }
@@ -721,7 +724,8 @@ html[data-theme="night"] .hud-toast,
 }
 
 .hero__name {
-  margin: 0;
+  margin: 0 0 0 -0.04em;
+  padding: 0;
   font-family: var(--font-sans);
   font-size: clamp(2.15rem, 3.2vw, 2.95rem);
   font-weight: 500;
@@ -759,13 +763,14 @@ html[data-theme="night"] .hero__name {
 }
 
 .hero__role {
-  margin-bottom: 12px;
+  margin: 0 0 9px;
+  padding: 0;
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  line-height: 1.3;
+  line-height: 1.25;
   color: #12345b;
   text-shadow: none;
   opacity: 0;
@@ -786,12 +791,13 @@ html[data-theme="night"] .hero__role {
 }
 
 .hero__thesis {
-  margin: 14px 0 0;
-  max-width: 30ch;
+  margin: 15px 0 0;
+  padding: 0;
+  max-width: 34ch;
   font-family: var(--font-sans);
   font-size: 13.5px;
   font-weight: 400;
-  line-height: 1.58;
+  line-height: 1.6;
   color: #102b4c;
   text-shadow: none;
   opacity: 0;
@@ -811,7 +817,7 @@ html[data-theme="night"] .hero__thesis {
   transform: translateY(0);
 }
 
-/* Right Anchor Control (3 Micro-Lines + Single Minimal Optical Prism CTA) */
+/* Right Anchor Control (Single Minimal Optical Prism CTA) */
 .hero__right-col {
   position: absolute;
   z-index: 4;
@@ -821,36 +827,8 @@ html[data-theme="night"] .hero__thesis {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  text-align: right;
   pointer-events: auto;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms var(--ease-out);
-}
-
-.hero__meta {
-  margin-bottom: 18px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  line-height: 1.75;
-  color: #12345b;
-  text-shadow: none;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 520ms cubic-bezier(0.16, 1, 0.3, 1) 100ms,
-    transform 520ms cubic-bezier(0.16, 1, 0.3, 1) 100ms,
-    color var(--theme-transition);
-}
-
-html[data-theme="night"] .hero__meta {
-  color: #8fd0ff;
-  text-shadow: none;
-}
-
-.hero.is-entered .hero__meta {
-  opacity: 1;
-  transform: translateY(0);
 }
 
 .hero[data-act="2"] .hero__right-col,
@@ -1494,6 +1472,7 @@ html[data-theme="night"] .hud-social__link:hover,
     transform: translateX(-50%);
     max-width: min(480px, calc(100vw - 36px));
     width: 100%;
+    align-items: center;
     text-align: center;
   }
 
@@ -1504,20 +1483,13 @@ html[data-theme="night"] .hud-social__link:hover,
   }
 
   .hero__name {
+    margin-left: 0;
     font-size: clamp(2rem, 8vw, 2.85rem);
   }
 
   .hero__role {
-    margin-top: 0;
-    margin-bottom: 8px;
+    margin: 0 0 8px;
     font-size: 10px;
-  }
-
-  .hero__meta {
-    margin-bottom: 10px;
-    font-size: 9.5px;
-    line-height: 1.55;
-    text-align: center;
   }
 
   .hero__thesis {
@@ -1699,8 +1671,7 @@ html[data-theme="night"] .hud-social__link:hover,
 
   .hero__mask-line,
   .hero__role,
-  .hero__thesis,
-  .hero__meta {
+  .hero__thesis {
     transition: none;
     transform: none;
     opacity: 1;
