@@ -1,4 +1,4 @@
-export const VSCODE_GITHUB_REPO = 'sandhya-rj/Litmus';
+export const VSCODE_GITHUB_REPO = 'sandhya-rj/Sandhya-RJ-Portfolio';
 export const SPOTIFY_EMBED_URL = 'https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ?utm_source=generator&theme=0';
 
 export const LINKS = {
