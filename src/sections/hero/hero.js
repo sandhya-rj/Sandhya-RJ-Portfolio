@@ -1,19 +1,83 @@
 import { createFlutedBg } from './flutedBg.js';
 import { createAvatarHead } from './avatarHead.js';
+import { createSystemsMesh } from './systemsMesh.js';
 
-export function initHero(heroEl, { onEnterWorkstation } = {}) {
+const AUTO_DIVE_MS = 3600;
+const ACT_3_THRESHOLD = 0.90;
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function formatIstClock(date = new Date()) {
+  try {
+    const day = new Intl.DateTimeFormat('en-GB', {
+      weekday: 'short',
+      timeZone: 'Asia/Kolkata',
+    }).format(date);
+    const num = new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      timeZone: 'Asia/Kolkata',
+    }).format(date);
+    const mon = new Intl.DateTimeFormat('en-GB', {
+      month: 'short',
+      timeZone: 'Asia/Kolkata',
+    }).format(date);
+    const time = new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Kolkata',
+    }).format(date);
+    return `${day} ${num} ${mon}, ${time}`;
+  } catch {
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+}
+
+export function initHero(
+  heroEl,
+  {
+    onEnterWorkstation,
+    onOpenAbout,
+    onOpenContact,
+    onSelectProject,
+  } = {}
+) {
   const flutedCanvas = heroEl.querySelector('.hero__fluted');
   const avatarCanvas = heroEl.querySelector('.hero__avatar');
-  const headHit = heroEl.querySelector('.hero__head-hit');
+  const systemsCanvas = heroEl.querySelector('#systems-canvas');
+  const systemsCards = heroEl.querySelector('#systems-cards');
+  const headHit = heroEl.querySelector('#hero-head-hit');
   const thoughtEl = heroEl.querySelector('.hero__thought');
   const themeBtn = heroEl.querySelector('.hero__theme-btn');
-  const enterBtn = heroEl.querySelector('#hero-enter-btn');
+  const clockEl = heroEl.querySelector('#hud-clock');
+  const contactBtn = heroEl.querySelector('#hud-contact-btn');
+  const exploreBtn = heroEl.querySelector('#hero-explore-btn');
+  const workstationBtn = heroEl.querySelector('#hero-workstation-btn');
+  const portalBubble = heroEl.querySelector('#portal-bubble');
+  const portalHeadHit = heroEl.querySelector('#portal-head-hit');
+  const portalOpenBtn = heroEl.querySelector('#portal-open-btn');
+  const navItems = Array.from(heroEl.querySelectorAll('.hud-nav__item'));
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let isNight = document.documentElement.getAttribute('data-theme') === 'night';
+  let currentAct = 1; // 1 = Hero, 2 = Systems Funnel, 3 = Portal Finale
+  let stagePaused = false;
+  let systemsProgress = 0;
+  let autoDiveRaf = 0;
   let thoughtTimer = 0;
+  let clockTimer = 0;
+
+  const updateClock = () => {
+    if (clockEl) clockEl.textContent = formatIstClock();
+  };
 
   const showThought = (text) => {
-    if (!thoughtEl) return;
+    if (!thoughtEl || currentAct !== 1) return;
     thoughtEl.textContent = text;
     thoughtEl.classList.add('is-visible');
     clearTimeout(thoughtTimer);
@@ -27,6 +91,149 @@ export function initHero(heroEl, { onEnterWorkstation } = {}) {
     initialTheme: isNight ? 1 : 0,
     onThought: showThought,
   });
+  const systems = createSystemsMesh({
+    canvas: systemsCanvas,
+    cardsContainer: systemsCards,
+    onSelectProject: (projectId) => {
+      stopAutoDive();
+      onSelectProject?.(projectId);
+    },
+  });
+
+  function syncNavHighlight() {
+    navItems.forEach((btn) => {
+      const target = btn.dataset.nav;
+      const active =
+        (target === 'home' && currentAct === 1) ||
+        (target === 'systems' && (currentAct === 2 || currentAct === 3));
+      btn.classList.toggle('is-active', active);
+    });
+  }
+
+  function syncLoops() {
+    if (stagePaused) {
+      fluted.pause();
+      avatar.pause();
+      systems.pause();
+      return;
+    }
+
+    if (currentAct === 1) {
+      systems.pause();
+      avatar.setPortalMode(false);
+      avatar.setTheme(isNight ? 1 : 0, true);
+      fluted.resume();
+      avatar.resume();
+    } else if (currentAct === 2) {
+      fluted.pause();
+      avatar.pause();
+      systems.resume();
+    } else {
+      fluted.pause();
+      avatar.setPortalMode(true);
+      systems.resume();
+      avatar.resume();
+    }
+  }
+
+  function setAct(nextAct, { silent = false } = {}) {
+    const prev = currentAct;
+    currentAct = nextAct;
+    heroEl.setAttribute('data-act', String(currentAct));
+    if (currentAct !== 1) {
+      thoughtEl?.classList.remove('is-visible');
+    }
+    const portalUi = heroEl.querySelector('#portal-ui');
+    if (portalUi) {
+      portalUi.setAttribute('aria-hidden', String(currentAct !== 3));
+    }
+    syncNavHighlight();
+    if (!silent && prev !== currentAct) {
+      syncLoops();
+    }
+  }
+
+  function stopAutoDive() {
+    if (autoDiveRaf) {
+      cancelAnimationFrame(autoDiveRaf);
+      autoDiveRaf = 0;
+    }
+  }
+
+  function setSystemsProgress(val, instant = false) {
+    systemsProgress = Math.max(0, Math.min(1, Number(val) || 0));
+    systems.setProgress(systemsProgress, instant);
+
+    if (systemsProgress <= 0.001) {
+      if (currentAct !== 1) setAct(1);
+    } else if (systemsProgress >= ACT_3_THRESHOLD) {
+      if (currentAct !== 3) setAct(3);
+    } else if (currentAct !== 2) {
+      setAct(2);
+    }
+  }
+
+  function startSystemsDive({ autoPlay = true } = {}) {
+    stopAutoDive();
+    if (reducedMotion) {
+      systemsProgress = 1;
+      systems.setProgress(1, true);
+      setAct(3);
+      return;
+    }
+
+    if (currentAct === 1) {
+      systemsProgress = 0;
+      systems.setProgress(0, true);
+      setAct(2);
+    } else if (currentAct === 3) {
+      systemsProgress = 0;
+      systems.setProgress(0, true);
+      setAct(2);
+    }
+
+    if (!autoPlay) return;
+
+    const startVal = systemsProgress;
+    const distance = Math.max(0.05, 1 - startVal);
+    const duration = AUTO_DIVE_MS * distance;
+    const t0 = performance.now();
+
+    const step = (now) => {
+      const u = Math.min(1, (now - t0) / duration);
+      const eased = easeInOutCubic(u);
+      const next = startVal + (1 - startVal) * eased;
+      setSystemsProgress(next, false);
+      if (u < 1) {
+        autoDiveRaf = requestAnimationFrame(step);
+      } else {
+        autoDiveRaf = 0;
+        setSystemsProgress(1, false);
+        setAct(3);
+      }
+    };
+    autoDiveRaf = requestAnimationFrame(step);
+  }
+
+  function scrubSystems(deltaNormalized) {
+    stopAutoDive();
+    const next = Math.max(0, Math.min(1, systemsProgress + deltaNormalized));
+    if (next <= 0.002 && deltaNormalized < 0) {
+      setSystemsProgress(0, true);
+      return 'home';
+    }
+    setSystemsProgress(next, false);
+    return currentAct === 3 ? 'portal' : 'systems';
+  }
+
+  function returnHome() {
+    stopAutoDive();
+    systemsProgress = 0;
+    systems.setProgress(0, true);
+    heroEl.classList.remove('is-exiting');
+    setAct(1);
+    syncLoops();
+  }
 
   // Theme toggle: Studio Ice (0.0) <-> Arctic Night (1.0)
   const applyTheme = (night, instant = false) => {
@@ -41,55 +248,121 @@ export function initHero(heroEl, { onEnterWorkstation } = {}) {
     }
     const v = isNight ? 1 : 0;
     fluted.setTheme(v, instant);
-    avatar.setTheme(v, instant);
+    if (currentAct === 1) avatar.setTheme(v, instant);
   };
 
   applyTheme(isNight, true);
+  updateClock();
+  clockTimer = window.setInterval(updateClock, 15000);
 
   themeBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     applyTheme(!isNight);
   });
 
-  // Subtle magnetic pointer follow (+-5px) on Enter Workstation CTA
-  if (enterBtn) {
-    enterBtn.addEventListener('pointermove', (e) => {
-      const r = enterBtn.getBoundingClientRect();
-      const dx = ((e.clientX - (r.left + r.width / 2)) / (r.width / 2)) * 5;
-      const dy = ((e.clientY - (r.top + r.height / 2)) / (r.height / 2)) * 4;
-      enterBtn.style.setProperty('--mag-x', `${dx.toFixed(2)}px`);
-      enterBtn.style.setProperty('--mag-y', `${dy.toFixed(2)}px`);
+  // Subtle magnetic pointer follow on primary CTAs
+  const bindMagnetic = (btn, mx = 5, my = 4) => {
+    if (!btn) return;
+    btn.addEventListener('pointermove', (e) => {
+      const r = btn.getBoundingClientRect();
+      const dx = ((e.clientX - (r.left + r.width / 2)) / (r.width / 2)) * mx;
+      const dy = ((e.clientY - (r.top + r.height / 2)) / (r.height / 2)) * my;
+      btn.style.setProperty('--mag-x', `${dx.toFixed(2)}px`);
+      btn.style.setProperty('--mag-y', `${dy.toFixed(2)}px`);
     });
-    enterBtn.addEventListener('pointerleave', () => {
-      enterBtn.style.setProperty('--mag-x', '0px');
-      enterBtn.style.setProperty('--mag-y', '0px');
-    });
-    enterBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onEnterWorkstation?.();
-    });
-  }
-
-  // Context-aware facial choreography (using existing expressions.json only)
-  const bindMood = (selector, mood) => {
-    heroEl.querySelectorAll(selector).forEach((el) => {
-      el.addEventListener('pointerenter', () => avatar.setHoverMood(mood));
-      el.addEventListener('pointerleave', () => avatar.setHoverMood(null));
+    btn.addEventListener('pointerleave', () => {
+      btn.style.setProperty('--mag-x', '0px');
+      btn.style.setProperty('--mag-y', '0px');
     });
   };
 
-  bindMood('.hero__brand', 'warm');
-  bindMood('.hero__headline', 'curious');
-  bindMood('.hero__status', 'playful');
-  bindMood('.hero__cta', 'excited');
+  bindMagnetic(exploreBtn, 5, 4);
+  bindMagnetic(portalOpenBtn, 5, 4);
+
+  // Top-left nav pill actions
+  navItems.forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const action = btn.dataset.nav;
+      if (action === 'home') {
+        returnHome();
+      } else if (action === 'systems') {
+        startSystemsDive({ autoPlay: true });
+      } else if (action === 'workstation') {
+        stopAutoDive();
+        onEnterWorkstation?.();
+      } else if (action === 'about') {
+        stopAutoDive();
+        onOpenAbout?.();
+      }
+    });
+  });
+
+  // Top-right Contact Me pill
+  contactBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stopAutoDive();
+    onOpenContact?.();
+  });
+
+  // Act 1 CTAs
+  exploreBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    startSystemsDive({ autoPlay: true });
+  });
+
+  workstationBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    stopAutoDive();
+    onEnterWorkstation?.();
+  });
+
+  // Act 1 avatar hover moods & click reaction
+  const bindMood = (el, mood) => {
+    el?.addEventListener('pointerenter', () => avatar.setHoverMood(mood));
+    el?.addEventListener('pointerleave', () => avatar.setHoverMood(null));
+  };
+
+  bindMood(exploreBtn, 'excited');
+  bindMood(workstationBtn, 'warm');
+  bindMood(contactBtn, 'playful');
+  bindMood(headHit, 'warm');
 
   headHit?.addEventListener('click', (e) => {
     e.stopPropagation();
-    avatar.triggerHeadClick();
+    if (currentAct === 1) avatar.triggerHeadClick();
   });
-  headHit?.addEventListener('pointerenter', () => avatar.setHoverMood('warm'));
-  headHit?.addEventListener('pointerleave', () => avatar.setHoverMood(null));
+
+  // Act 3 Portal Finale interactions (head, speech bubble, and CTA all open Workstation)
+  const triggerPortalOpen = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (currentAct !== 3) return;
+    stopAutoDive();
+    onEnterWorkstation?.();
+  };
+
+  portalBubble?.addEventListener('click', triggerPortalOpen);
+  portalHeadHit?.addEventListener('click', triggerPortalOpen);
+  portalOpenBtn?.addEventListener('click', triggerPortalOpen);
+
+  portalHeadHit?.addEventListener('pointerenter', () => {
+    portalBubble?.classList.add('is-hovered');
+    avatar.setHoverMood('warm');
+  });
+  portalHeadHit?.addEventListener('pointerleave', () => {
+    portalBubble?.classList.remove('is-hovered');
+    avatar.setHoverMood(null);
+  });
+  portalBubble?.addEventListener('pointerenter', () => {
+    avatar.setHoverMood('playful');
+  });
+  portalBubble?.addEventListener('pointerleave', () => {
+    avatar.setHoverMood(null);
+  });
+  bindMood(portalOpenBtn, 'excited');
 
   const replayEntrance = () => {
     heroEl.classList.remove('is-exiting', 'is-entered');
@@ -101,28 +374,49 @@ export function initHero(heroEl, { onEnterWorkstation } = {}) {
     mount() {
       fluted.mount();
       avatar.mount();
+      systems.mount();
+      setAct(1, { silent: true });
     },
     pause() {
+      stagePaused = true;
+      stopAutoDive();
       fluted.pause();
       avatar.pause();
+      systems.pause();
     },
     resume() {
-      fluted.resume();
-      avatar.resume();
+      stagePaused = false;
+      syncLoops();
     },
     resize() {
       fluted.resize();
       avatar.resize();
+      systems.resize();
     },
     isRunning() {
-      return fluted.isRunning() || avatar.isRunning();
+      return fluted.isRunning() || avatar.isRunning() || systems.isRunning();
     },
     getLoopStatus() {
       return {
         fluted: fluted.isRunning(),
         avatar: avatar.isRunning(),
+        systems: systems.isRunning(),
       };
     },
+    getAct() {
+      return currentAct;
+    },
+    getSystemsProgress() {
+      return systemsProgress;
+    },
+    isAutoDiving() {
+      return autoDiveRaf !== 0;
+    },
+    stopAutoDive,
+    startSystemsDive,
+    scrubSystems,
+    setSystemsProgress,
+    returnHome,
     triggerPullbackBeat() {
       heroEl.classList.add('is-exiting');
       avatar.setHoverMood('playful');
@@ -145,9 +439,12 @@ export function initHero(heroEl, { onEnterWorkstation } = {}) {
       return avatar.getLoadedExpressions();
     },
     dispose() {
+      stopAutoDive();
       clearTimeout(thoughtTimer);
+      clearInterval(clockTimer);
       fluted.dispose();
       avatar.dispose();
+      systems.dispose();
     },
   };
 
@@ -157,6 +454,11 @@ export function initHero(heroEl, { onEnterWorkstation } = {}) {
     clearAvatarState: () => api.clearAvatarState(),
     triggerHeadClick: () => api.triggerHeadClick(),
     getExpressions: () => api.getExpressions(),
+    getAct: () => api.getAct(),
+    getSystemsProgress: () => api.getSystemsProgress(),
+    setSystemsProgress: (val, instant = true) => api.setSystemsProgress(val, instant),
+    startSystemsDive: (autoPlay = true) => api.startSystemsDive({ autoPlay }),
+    returnHome: () => api.returnHome(),
   };
 
   return api;

@@ -7,10 +7,10 @@ const DEPTH_SCALE = 0.34;
 const IDLE_DOWN_SEC = 8.0;
 
 const THOUGHTS = [
-  'too many tabs open',
-  'wait—can I build that?',
-  'shipping locally',
-  'building something...',
+  'systems layer online',
+  'deterministic by design',
+  'local runtime ready',
+  'open the workstation',
 ];
 
 const VERTEX_SHADER = /* glsl */ `
@@ -197,6 +197,7 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
 
   let targetTheme = initialTheme;
   let currentTheme = initialTheme;
+  let portalMode = false; // false = Act 1 hero, true = Act 3 circular aperture finale
 
   // Context-aware hover mood: null | 'warm' | 'curious' | 'playful' | 'excited'
   let hoverMood = null;
@@ -240,6 +241,37 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
     pointer.y = 0;
   };
 
+  function applyResponsivePlacement() {
+    if (!headGroup) return;
+    const w = window.innerWidth;
+    if (portalMode) {
+      let scale = 0.62;
+      let baseY = 0.02;
+      if (w < 600) {
+        scale = 0.48;
+        baseY = 0.04;
+      } else if (w < 1024) {
+        scale = 0.56;
+        baseY = 0.03;
+      }
+      headGroup.userData.baseScale = scale;
+      headGroup.userData.baseY = baseY;
+      return;
+    }
+    // Desktop: center stage ~48-52dvh; Tablet/Mobile: upper-center ~34-38dvh
+    let scale = 0.74;
+    let baseY = -0.02;
+    if (w < 600) {
+      scale = 0.44;
+      baseY = 0.38;
+    } else if (w < 1024) {
+      scale = 0.52;
+      baseY = 0.36;
+    }
+    headGroup.userData.baseScale = scale;
+    headGroup.userData.baseY = baseY;
+  }
+
   const onResize = () => {
     if (!renderer || !camera) return;
     const w = window.innerWidth;
@@ -248,20 +280,7 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
-    if (headGroup) {
-      // Desktop: center stage ~48-52dvh; Tablet/Mobile: upper-center ~34-38dvh
-      let scale = 0.74;
-      let baseY = -0.02;
-      if (w < 600) {
-        scale = 0.44;
-        baseY = 0.38;
-      } else if (w < 1024) {
-        scale = 0.52;
-        baseY = 0.36;
-      }
-      headGroup.userData.baseScale = scale;
-      headGroup.userData.baseY = baseY;
-    }
+    applyResponsivePlacement();
   };
 
   function pickGazeFrame(nx, ny, isIdleDown) {
@@ -644,10 +663,27 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
       targetTheme = Math.max(0, Math.min(1, val));
       if (instant) currentTheme = targetTheme;
     },
+    setPortalMode(enabled) {
+      portalMode = Boolean(enabled);
+      applyResponsivePlacement();
+      if (portalMode) {
+        targetTheme = 1;
+        currentTheme = 1;
+      }
+      if (ready && renderer && scene && camera) {
+        if (shaderMat) shaderMat.uniforms.uTheme.value = currentTheme;
+        renderer.render(scene, camera);
+      }
+    },
     setHoverMood(mood) {
       hoverMood = mood;
     },
     triggerHeadClick,
+    renderStatic() {
+      if (ready && renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    },
     getLoadedExpressions() {
       if (!meta) return { eyes: [], mouth: [] };
       return {

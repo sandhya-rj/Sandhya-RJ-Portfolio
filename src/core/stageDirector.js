@@ -22,10 +22,39 @@ export function initStageDirector() {
   let flightRaf = 0;
   let wheelLockUntil = 0;
   let touchStartY = null;
-  let pendingOpenApp = null;
+  let pendingAction = null;
 
   let hero = null;
   let workstation = null;
+
+  function runPostEnterAction(action) {
+    if (!action) return;
+    if (action.type === 'app') {
+      workstation.openApp(action.appId);
+      if (action.focusSelector) {
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            const el = document.querySelector(action.focusSelector);
+            el?.focus?.();
+          }, 120);
+        });
+      }
+    } else if (action.type === 'project') {
+      workstation.openApp('projects');
+      // Deep-link cleanly to the exact project detail page inside the Projects window
+      const tryOpen = (attempts = 0) => {
+        const trigger = document.querySelector(`[data-proj-open="${action.projectId}"]`);
+        if (trigger) {
+          trigger.click();
+          return;
+        }
+        if (attempts < 12) {
+          requestAnimationFrame(() => tryOpen(attempts + 1));
+        }
+      };
+      requestAnimationFrame(() => tryOpen(0));
+    }
+  }
 
   function applyHeroRectTransform(rect, opacity, chromeOpacity, radiusPx = 10) {
     const vw = window.innerWidth;
@@ -44,7 +73,6 @@ export function initStageDirector() {
     heroVisual.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
 
     if (rect.quad && rect.quad.length === 4) {
-      // Exact inverse mapping from screen-space quad corners (TL, TR, BR, BL) into local #hero-visual-layer coords
       const pts = rect.quad.map((p) => {
         const lx = (p.x - cx) / scale + vw * 0.5;
         const ly = (p.y - cy) / scale + vh * 0.5;
@@ -94,7 +122,6 @@ export function initStageDirector() {
     heroStage.style.pointerEvents = 'none';
     applyHeroRectTransform(rect, heroOpacity, chromeOpacity, radius);
 
-    // Gracefully reveal Workstation HUD as camera nears wide idle Overview
     workstation.setHudVisible(t > 0.68);
   }
 
@@ -111,15 +138,21 @@ export function initStageDirector() {
     workstation.setHudVisible(false);
   }
 
-  function enterWorkstation(opts = {}) {
-    if (stageState === 'workstation' || stageState === 'pullback') return;
+  function enterWorkstation(action = null) {
+    if (stageState === 'workstation' || stageState === 'pullback') {
+      if (stageState === 'workstation' && action) {
+        runPostEnterAction(action);
+      }
+      return;
+    }
     if (flightRaf) {
       cancelAnimationFrame(flightRaf);
       flightRaf = 0;
     }
     isTransitioning = true;
-    pendingOpenApp = opts?.openApp ?? null;
+    pendingAction = action;
     stageState = 'pullback';
+    hero.stopAutoDive();
     hero.triggerPullbackBeat();
 
     if (reducedMotion) {
@@ -131,7 +164,9 @@ export function initStageDirector() {
       hero.pause();
       stageState = 'workstation';
       isTransitioning = false;
-      if (pendingOpenApp) { workstation.openApp(pendingOpenApp); pendingOpenApp = null; }
+      const act = pendingAction;
+      pendingAction = null;
+      runPostEnterAction(act);
       return;
     }
 
@@ -152,10 +187,9 @@ export function initStageDirector() {
         stageState = 'workstation';
         isTransitioning = false;
         flightRaf = 0;
-        if (pendingOpenApp) {
-          workstation.openApp(pendingOpenApp);
-          pendingOpenApp = null;
-        }
+        const act = pendingAction;
+        pendingAction = null;
+        runPostEnterAction(act);
       }
     };
     flightRaf = requestAnimationFrame(step);
@@ -174,6 +208,7 @@ export function initStageDirector() {
       workstation.setStageActive(false);
       workstation.pause();
       resetHeroFullScreen();
+      hero.returnHome();
       hero.replayEntrance();
       hero.resume();
       stageState = 'hero';
@@ -181,6 +216,7 @@ export function initStageDirector() {
       return;
     }
 
+    hero.returnHome();
     hero.resume();
     workstation.prepareDive();
     workstation.resume();
@@ -206,13 +242,22 @@ export function initStageDirector() {
 
   // Instantiate both scenes cleanly
   hero = initHero(heroStage, {
-    onEnterWorkstation: (opts) => enterWorkstation(opts),
+    onEnterWorkstation: () => enterWorkstation(null),
+    onOpenAbout: () => enterWorkstation({ type: 'app', appId: 'about' }),
+    onOpenContact: () =>
+      enterWorkstation({
+        type: 'app',
+        appId: 'messages',
+        focusSelector: '.msg-input, .macos__win[data-win="messages"] input, .macos__win[data-win="messages"] textarea',
+      }),
+    onSelectProject: (projectId) => enterWorkstation({ type: 'project', projectId }),
   });
+
   workstation = createWorkstation(wsStage, {
     onReturnToHero: () => returnToHero(),
   });
 
-  // Mount both once; settle immediately in 'hero' with Workstation PAUSED (0 GPU work)
+  // Mount both once; settle immediately in Act 1 'hero' with Workstation PAUSED (0 GPU work)
   hero.mount();
   hero.resume();
   workstation.mount();
@@ -220,59 +265,104 @@ export function initStageDirector() {
   workstation.pause();
   resetHeroFullScreen();
 
-  // --- Deliberate Gesture Triggers (never hijack desktop/mobile OS scrolling) ---
-  window.addEventListener('wheel', (e) => {
-    if (e.target.closest?.('.macos__win, .macos')) return;
-    const now = performance.now();
-    if (isTransitioning || now < wheelLockUntil) return;
+  // --- Deliberate Gesture Triggers (scrubbable Act 2 funnel + interruptible auto-play) ---
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.target.closest?.('.macos__win, .macos')) return;
+      const now = performance.now();
+      if (isTransitioning || now < wheelLockUntil) return;
 
-    if (stageState === 'hero' && e.deltaY > 40) {
-      wheelLockUntil = now + 1500;
-      enterWorkstation();
-    } else if (
-      stageState === 'workstation' &&
-      workstation.getViewState() === 'idle' &&
-      !workstation.isMobileOSActive() &&
-      e.deltaY < -40
-    ) {
-      wheelLockUntil = now + 1500;
-      returnToHero();
-    }
-  }, { passive: true });
+      if (stageState === 'hero') {
+        const act = hero.getAct();
+        if (act === 1) {
+          if (e.deltaY > 28) {
+            hero.startSystemsDive({ autoPlay: false });
+            hero.scrubSystems(Math.max(0.05, Math.min(0.18, e.deltaY * 0.0014)));
+          }
+          return;
+        }
+        if (act === 2 || act === 3) {
+          const deltaNorm = e.deltaY * 0.0012;
+          if (Math.abs(deltaNorm) < 0.002) return;
+          hero.scrubSystems(deltaNorm);
+          return;
+        }
+      }
 
-  window.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 1) touchStartY = e.touches[0].clientY;
-  }, { passive: true });
+      if (
+        stageState === 'workstation' &&
+        workstation.getViewState() === 'idle' &&
+        !workstation.isMobileOSActive() &&
+        e.deltaY < -40
+      ) {
+        wheelLockUntil = now + 1500;
+        returnToHero();
+      }
+    },
+    { passive: true }
+  );
 
-  window.addEventListener('touchend', (e) => {
-    if (touchStartY === null || isTransitioning) {
+  window.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length === 1) touchStartY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+
+  window.addEventListener(
+    'touchend',
+    (e) => {
+      if (touchStartY === null || isTransitioning) {
+        touchStartY = null;
+        return;
+      }
+      const endY = e.changedTouches[0]?.clientY ?? touchStartY;
+      const delta = touchStartY - endY;
       touchStartY = null;
-      return;
-    }
-    const endY = e.changedTouches[0]?.clientY ?? touchStartY;
-    const delta = touchStartY - endY;
-    touchStartY = null;
 
-    if (stageState === 'hero' && delta > 55) {
-      enterWorkstation();
-    } else if (
-      stageState === 'workstation' &&
-      workstation.getViewState() === 'idle' &&
-      !workstation.isMobileOSActive() &&
-      delta < -65
-    ) {
-      returnToHero();
-    }
-  }, { passive: true });
+      if (stageState === 'hero') {
+        const act = hero.getAct();
+        if (act === 1 && delta > 48) {
+          hero.startSystemsDive({ autoPlay: true });
+        } else if (act === 3 && delta < -52) {
+          hero.returnHome();
+        } else if (act === 2 && Math.abs(delta) > 36) {
+          hero.scrubSystems(delta * 0.003);
+        }
+      } else if (
+        stageState === 'workstation' &&
+        workstation.getViewState() === 'idle' &&
+        !workstation.isMobileOSActive() &&
+        delta < -65
+      ) {
+        returnToHero();
+      }
+    },
+    { passive: true }
+  );
 
   window.addEventListener('keydown', (e) => {
     if (isTransitioning) return;
     const active = document.activeElement;
     if (active && active.matches?.('input, textarea, select, [contenteditable]')) return;
-    if (stageState === 'hero' && (e.key === 'Enter' || e.key === 'ArrowDown')) {
-      const tag = active?.tagName;
-      if (tag === 'BUTTON' || tag === 'A') return;
-      enterWorkstation();
+
+    if (stageState === 'hero') {
+      const act = hero.getAct();
+      if (e.key === 'Escape' && (act === 2 || act === 3)) {
+        hero.returnHome();
+        return;
+      }
+      if (e.key === 'ArrowDown' && act === 1) {
+        hero.startSystemsDive({ autoPlay: true });
+        return;
+      }
+      if (e.key === 'Enter' && act === 3) {
+        const tag = active?.tagName;
+        if (tag === 'BUTTON' || tag === 'A') return;
+        enterWorkstation(null);
+      }
     }
   });
 
@@ -294,6 +384,8 @@ export function initStageDirector() {
   window.__STAGE_TEST__ = {
     getState: () => ({
       stage: stageState,
+      act: hero.getAct(),
+      systemsProgress: hero.getSystemsProgress(),
       isTransitioning,
       workstationView: workstation.getViewState(),
       mobileOS: workstation.isMobileOSActive(),
@@ -308,7 +400,10 @@ export function initStageDirector() {
     getScreenViewportRect: () => workstation.getScreenViewportRect(),
     getSatinUniforms: () => workstation.getSatinUniforms(),
     setProgress(t) {
-      if (flightRaf) { cancelAnimationFrame(flightRaf); flightRaf = 0; }
+      if (flightRaf) {
+        cancelAnimationFrame(flightRaf);
+        flightRaf = 0;
+      }
       isTransitioning = false;
       const p = Math.max(0, Math.min(1, Number(t) || 0));
       if (p <= 0) {
@@ -345,7 +440,10 @@ export function initStageDirector() {
       return { stage: stageState };
     },
     returnToHero(instant = true) {
-      if (instant) return this.setProgress(0);
+      if (instant) {
+        hero.returnHome();
+        return this.setProgress(0);
+      }
       returnToHero();
       return { stage: stageState };
     },
