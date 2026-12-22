@@ -7,10 +7,12 @@ const DEPTH_SCALE = 0.34;
 const IDLE_DOWN_SEC = 8.0;
 
 const THOUGHTS = [
-  'systems layer online',
-  'deterministic by design',
-  'local runtime ready',
-  'open the workstation',
+  "welcome to sandy's world",
+  'no vague chatbots in here',
+  'yes, the apps inside the mac actually work',
+  'click explore systems to see what i built',
+  'strictly roblox on weekends — @sandythebrat',
+  "okay that's enough poking, go look around",
 ];
 
 const VERTEX_SHADER = /* glsl */ `
@@ -294,14 +296,15 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
   }
 
   function triggerHeadClick() {
-    if (!ready) return;
-    blink.stage = 0;
-    if (clickCount % 2 === 0) {
-      reaction.type = 'wink_smile';
-    } else {
-      reaction.type = 'surprise';
+    if (ready) {
+      blink.stage = 0;
+      if (clickCount % 2 === 0) {
+        reaction.type = 'wink_smile';
+      } else {
+        reaction.type = 'surprise';
+      }
+      reaction.elapsed = 0;
     }
-    reaction.elapsed = 0;
     clickCount++;
     if (onThought) {
       onThought(THOUGHTS[thoughtIdx % THOUGHTS.length]);
@@ -399,7 +402,9 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
         eyeFade = 0.045;
         desiredMouth = M.smile_teeth;
         mouthFade = 0.110;
-        extraTiltZ = Math.sin((reaction.elapsed / 0.85) * Math.PI) * 0.052;
+        const p = reaction.elapsed / 0.85;
+        extraTiltZ = Math.sin(p * Math.PI) * 0.052;
+        extraLiftY = Math.sin(p * Math.PI) * 0.022;
       } else if (reaction.elapsed < 1.12) {
         desiredEye = baseGaze;
         desiredMouth = M.smile_soft;

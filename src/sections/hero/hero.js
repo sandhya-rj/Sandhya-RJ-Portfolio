@@ -78,12 +78,19 @@ export function initHero(
 
   const showThought = (text) => {
     if (!thoughtEl || currentAct !== 1) return;
+    const alreadyVisible = thoughtEl.classList.contains('is-visible');
     thoughtEl.textContent = text;
-    thoughtEl.classList.add('is-visible');
+    if (alreadyVisible && !reducedMotion) {
+      thoughtEl.classList.remove('is-swapping');
+      void thoughtEl.offsetWidth;
+      thoughtEl.classList.add('is-swapping');
+    } else {
+      thoughtEl.classList.add('is-visible');
+    }
     clearTimeout(thoughtTimer);
     thoughtTimer = window.setTimeout(() => {
-      thoughtEl.classList.remove('is-visible');
-    }, 1800);
+      thoughtEl.classList.remove('is-visible', 'is-swapping');
+    }, 4500);
   };
 
   const fluted = createFlutedBg(flutedCanvas, { initialTheme: isNight ? 1 : 0 });
