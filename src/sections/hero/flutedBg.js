@@ -1,12 +1,11 @@
 /**
- * Smooth Atmospheric Ice-Blue Sky / Studio Backdrop Shader
- * Replaces the vertical fluted-rib glass shader with a clean, airy pastel ice-blue
- * atmospheric gradient featuring subtle radial depth and gentle pointer warmth.
- * Zero vertical stripes, zero harsh contrast, zero film grain.
+ * Ice-Blue Fluted Vertical-Rib Glass WebGL Shader
+ * Ported optical architecture: 30 cylindrical lenses, cubic refraction bend,
+ * RGB chromatic dispersion, layered sine light field, pointer spotlight, and film grain.
  *
- * Dual palettes interpolated smoothly via uTheme (0.0 -> 1.0 over ~600ms):
- *   uTheme = 0.0 — Studio Ice   (#EEF6FF frost -> #CBE4FC glacier -> #9DC9F5 ice-sky)
- *   uTheme = 1.0 — Arctic Night (#071324 deep arctic -> #0F2747 sapphire -> #1A3E6B dusk)
+ * Dual Ice-Blue palettes interpolated smoothly via uTheme (0.0 -> 1.0 over ~600ms):
+ *   uTheme = 0.0 — Studio Ice   (#F4FAFF highlights, #C3E0FC midtones, #4A8FE2/#1E4D8C rib troughs)
+ *   uTheme = 1.0 — Arctic Night (#D8F1FF/#4DA6FF light shafts, #0D3168 cobalt ribs, #030914 troughs)
  */
 
 const VERTEX_SHADER = /* glsl */ `
@@ -24,52 +23,86 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec2 uMouse;
   uniform float uTheme;
 
-  void main() {
-    vec2 uv = gl_FragCoord.xy / max(uRes.xy, vec2(1.0));
-    float aspect = uRes.x / max(uRes.y, 1.0);
-    vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
-    vec2 m = vec2((uMouse.x - 0.5) * aspect, uMouse.y - 0.5);
+  float hash(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
 
-    // Ultra-subtle slow atmospheric breathing drift
-    float t = uTime * 0.14;
-    vec2 drift = vec2(sin(t) * 0.045, cos(t * 0.82) * 0.030);
+  vec3 field(vec2 uv) {
+    float t = uTime * 0.30;
+    vec2 m = uMouse - 0.5;
+    float yr = sin(uv.y * 2.3 - t * 0.6) + 0.6 * sin(uv.y * 1.1 + t * 0.35 + 1.7);
+    float phase = t * 0.7 + m.x * 2.0;
 
-    // Clean vertical atmospheric gradient with very gentle horizon curve
-    float vGrad = smoothstep(0.0, 1.0, uv.y + sin(uv.x * 3.14159) * 0.045 - 0.02);
+    float w =
+      sin(uv.x * 8.5 + yr * 1.4 + phase) * 0.60 +
+      sin(uv.x * 4.5 - yr * 0.8 + phase * 0.55) * 0.45 +
+      sin(uv.x * 15.0 + yr * 0.5 - phase * 0.30) * 0.20;
+
+    float f = clamp(w * 0.5 + 0.5, 0.0, 1.0);
+    f = pow(f, 1.75);
+
+    vec2 asp = vec2(uRes.x / max(uRes.y, 1.0), 1.0);
+    float d = distance(uv * asp, uMouse * asp);
+    f += smoothstep(0.52, 0.0, d) * 0.46;
 
     // --- Studio Ice (uTheme = 0.0) ---
-    vec3 iceTop = vec3(0.933, 0.965, 1.000); // #EEF6FF soft luminous frost
-    vec3 iceMid = vec3(0.796, 0.894, 0.988); // #CBE4FC airy pastel glacier
-    vec3 iceBot = vec3(0.616, 0.788, 0.961); // #9DC9F5 serene ice-sky
+    vec3 ice0 = vec3(0.118, 0.302, 0.549); // #1E4D8C rich slate-blue trough
+    vec3 ice1 = vec3(0.290, 0.561, 0.886); // #4A8FE2 cerulean rib mid-shadow
+    vec3 ice2 = vec3(0.765, 0.878, 0.988); // #C3E0FC crisp pale ice-blue midtone
+    vec3 ice3 = vec3(0.957, 0.980, 1.000); // #F4FAFF frosty alabaster highlight
 
-    vec3 colIce = mix(iceBot, iceMid, smoothstep(0.0, 0.56, vGrad));
-    colIce = mix(colIce, iceTop, smoothstep(0.46, 1.0, vGrad));
-
-    // Soft central studio dome halo behind the living head
-    float centerGlow = exp(-dot(p - vec2(0.0, 0.06) - drift, p - vec2(0.0, 0.06) - drift) * 2.1);
-    colIce = mix(colIce, vec3(0.965, 0.984, 1.000), centerGlow * 0.38);
-
-    // Subtle pointer-reactive sky sheen (broad and silky, zero edge)
-    float ptrGlowIce = exp(-dot(p - m, p - m) * 1.9);
-    colIce = mix(colIce, vec3(0.955, 0.982, 1.000), ptrGlowIce * 0.16);
+    vec3 colIce = mix(ice0, ice1, smoothstep(0.05, 0.38, f));
+    colIce = mix(colIce, ice2, smoothstep(0.32, 0.72, f));
+    colIce = mix(colIce, ice3, smoothstep(0.68, 1.05, f));
+    // Soft lift so Studio Ice stays luminous & glacial
+    colIce = mix(colIce, ice2, 0.28);
 
     // --- Arctic Night (uTheme = 1.0) ---
-    vec3 ntBot = vec3(0.027, 0.075, 0.141); // #071324 deep arctic-sapphire
-    vec3 ntMid = vec3(0.059, 0.153, 0.278); // #0F2747 mid sapphire
-    vec3 ntTop = vec3(0.102, 0.243, 0.420); // #1A3E6B dusk arctic blue
+    vec3 nt0 = vec3(0.012, 0.035, 0.078); // #030914 abyssal navy trough
+    vec3 nt1 = vec3(0.051, 0.192, 0.408); // #0D3168 deep cobalt rib
+    vec3 nt2 = vec3(0.302, 0.651, 1.000); // #4DA6FF glowing glacial cyan shaft
+    vec3 nt3 = vec3(0.847, 0.945, 1.000); // #D8F1FF luminous ice highlight
 
-    vec3 colNight = mix(ntBot, ntMid, smoothstep(0.0, 0.58, vGrad));
-    colNight = mix(colNight, ntTop, smoothstep(0.48, 1.0, vGrad));
+    vec3 colNight = mix(nt0, nt1, smoothstep(0.12, 0.55, f));
+    colNight = mix(colNight, nt2, smoothstep(0.54, 0.92, f));
+    colNight = mix(colNight, nt3, smoothstep(0.84, 1.18, f));
+    colNight = mix(colNight, vec3(0.0), smoothstep(0.12, 0.0, f) * 0.26);
 
-    // Soft luminous arctic halo behind the head
-    float nightGlow = exp(-dot(p - vec2(0.0, 0.04) - drift, p - vec2(0.0, 0.04) - drift) * 2.4);
-    colNight += vec3(0.11, 0.26, 0.46) * nightGlow * 0.34;
+    return mix(colIce, colNight, uTheme);
+  }
 
-    // Gentle pointer light drift
-    float ptrGlowNt = exp(-dot(p - m, p - m) * 2.2);
-    colNight += vec3(0.09, 0.22, 0.40) * ptrGlowNt * 0.20;
+  void main() {
+    vec2 uv = gl_FragCoord.xy / max(uRes.xy, vec2(1.0));
+    float rods = 30.0;
+    float x = uv.x * rods;
+    float id = floor(x);
+    float lens = fract(x) - 0.5;
+    float center = (id + 0.5) / rods;
 
-    vec3 col = mix(colIce, colNight, uTheme);
+    // Cylindrical glass cubic refraction bend + subtle RGB dispersion
+    float mag = 1.7;
+    float bend = lens - (lens * lens * lens) * 0.6;
+    float sx = center + bend * (mag / rods);
+    float disp = lens * (2.0 / rods);
+
+    vec3 col = vec3(
+      field(vec2(sx + disp, uv.y)).r,
+      field(vec2(sx, uv.y)).g,
+      field(vec2(sx - disp, uv.y)).b
+    );
+
+    // Glossy vertical rib specular crest + subtle flute valley shadow
+    float crest = pow(max(0.0, 1.0 - abs(lens) * 2.35), 10.0);
+    float valley = smoothstep(0.37, 0.50, abs(lens));
+
+    col += mix(vec3(0.95, 0.98, 1.0), vec3(0.75, 0.90, 1.0), uTheme) * crest * mix(0.20, 0.18, uTheme);
+    col *= 1.0 - valley * mix(0.18, 0.30, uTheme);
+
+    // Subtle film-grain anti-banding dither
+    col += (hash(gl_FragCoord.xy * 1.3) - 0.5) * 0.016;
+
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -87,8 +120,8 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
   let targetTheme = initialTheme;
   let currentTheme = initialTheme;
 
-  const mouse = [0.5, 0.56];
-  const targetMouse = [0.5, 0.56];
+  const mouse = [0.68, 0.54];
+  const targetMouse = [0.68, 0.54];
 
   let uTimeLoc = null;
   let uResLoc = null;
@@ -114,7 +147,7 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
       canvas.height = h;
       gl.viewport(0, 0, w, h);
     }
-    if (reducedMotion || !running) draw((performance.now() - startTime) / 1000);
+    if (reducedMotion) draw(0);
   }
 
   function draw(elapsedSec) {
@@ -134,7 +167,7 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
     lastFrame = now;
 
     // Smooth pointer ease
-    const mEase = 1 - Math.exp(-dt * 3.2);
+    const mEase = 1 - Math.exp(-dt * 4.2);
     mouse[0] += (targetMouse[0] - mouse[0]) * mEase;
     mouse[1] += (targetMouse[1] - mouse[1]) * mEase;
 
@@ -150,10 +183,7 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
     mount() {
       gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
       if (!gl) {
-        canvas.style.background =
-          initialTheme > 0.5
-            ? 'linear-gradient(180deg, #1a3e6b 0%, #0f2747 50%, #071324 100%)'
-            : 'linear-gradient(180deg, #eef6ff 0%, #cbe4fc 54%, #9dc9f5 100%)';
+        canvas.style.background = initialTheme > 0.5 ? '#030914' : '#c3e0fc';
         return;
       }
 
@@ -162,7 +192,7 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
         gl.shaderSource(s, src);
         gl.compileShader(s);
         if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-          console.error('Backdrop shader compile error:', gl.getShaderInfoLog(s));
+          console.error('Fluted shader compile error:', gl.getShaderInfoLog(s));
         }
         return s;
       };
