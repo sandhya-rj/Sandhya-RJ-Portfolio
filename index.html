@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/src/styles/tokens.css">
   <link rel="stylesheet" href="/src/sections/hero/hero.css">
   <link rel="stylesheet" href="/src/sections/workstation/workstation.css">
@@ -68,10 +68,10 @@
       <!-- Persistent Top HUD Bar (Frosted Ice-Blue Glass in Act 1, Obsidian Glass in Acts 2-3) -->
       <header class="hud-topbar" aria-label="Primary navigation">
         <nav class="hud-pill hud-nav" aria-label="Sections">
-          <button type="button" class="hud-nav__item is-active" data-nav="home">Home</button>
-          <button type="button" class="hud-nav__item" data-nav="systems">Systems</button>
-          <button type="button" class="hud-nav__item" data-nav="workstation">Workstation</button>
-          <button type="button" class="hud-nav__item" data-nav="about">About</button>
+          <button type="button" class="hud-nav__item prism-trigger is-active" data-nav="home">Home</button>
+          <button type="button" class="hud-nav__item prism-trigger" data-nav="systems">Systems</button>
+          <button type="button" class="hud-nav__item prism-trigger" data-nav="workstation">Workstation</button>
+          <button type="button" class="hud-nav__item prism-trigger" data-nav="about">About</button>
         </nav>
 
         <div class="hud-cluster">
@@ -80,9 +80,9 @@
             <span class="hud-status__dot" aria-hidden="true"></span>
             <span class="hud-status__text">Available for Work</span>
           </div>
-          <button type="button" class="hud-pill hud-contact" id="hud-contact-btn">
+          <button type="button" class="hud-pill hud-contact prism-trigger" id="hud-contact-btn">
             <span>Contact Me</span>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
               <path d="M3.5 7l8.5 6 8.5-6"></path>
             </svg>
@@ -108,16 +108,10 @@
         <p class="hero__thesis">I build the systems layer beneath AI. Runtimes, execution boundaries, and deterministic reliability where models meet real software.</p>
       </div>
 
-      <!-- Act 1 Right Anchor Controls -->
+      <!-- Act 1 Right Anchor Control -->
       <div class="hero__right-col">
-        <button type="button" class="hero__cta" id="hero-explore-btn">
-          <span class="kinetic-roll">
-            <span class="kinetic-roll__a">Explore Systems <span class="cta-arrow" aria-hidden="true">&rarr;</span></span>
-            <span class="kinetic-roll__b" aria-hidden="true">Explore Systems <span class="cta-arrow">&rarr;</span></span>
-          </span>
-        </button>
-        <button type="button" class="hero__secondary-cta" id="hero-workstation-btn">
-          Open Workstation
+        <button type="button" class="hero__prism-cta prism-trigger" id="hero-workstation-btn">
+          <span class="hero__prism-cta__label">Open Workstation</span>
         </button>
       </div>
 

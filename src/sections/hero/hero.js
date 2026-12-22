@@ -55,7 +55,6 @@ export function initHero(
   const themeBtn = heroEl.querySelector('.hero__theme-btn');
   const clockEl = heroEl.querySelector('#hud-clock');
   const contactBtn = heroEl.querySelector('#hud-contact-btn');
-  const exploreBtn = heroEl.querySelector('#hero-explore-btn');
   const workstationBtn = heroEl.querySelector('#hero-workstation-btn');
   const portalBubble = heroEl.querySelector('#portal-bubble');
   const portalHeadHit = heroEl.querySelector('#portal-head-hit');
@@ -283,8 +282,55 @@ export function initHero(
     });
   };
 
-  bindMagnetic(exploreBtn, 5, 4);
+  bindMagnetic(workstationBtn, 4, 3);
   bindMagnetic(portalOpenBtn, 5, 4);
+
+  // Ice-blue optical prism caustic reflection triggered from exact pointer/click point
+  const bindPrismReflection = (el, { subtle = false } = {}) => {
+    if (!el) return;
+    let flare = el.querySelector('.prism-flare');
+    if (!flare) {
+      flare = document.createElement('span');
+      flare.className = subtle ? 'prism-flare prism-flare--subtle' : 'prism-flare';
+      flare.setAttribute('aria-hidden', 'true');
+      el.appendChild(flare);
+    }
+
+    let clearTimer = 0;
+    const trigger = (clientX, clientY) => {
+      if (reducedMotion) return;
+      const r = el.getBoundingClientRect();
+      const px = typeof clientX === 'number' && r.width
+        ? Math.max(0, Math.min(r.width, clientX - r.left))
+        : r.width * 0.5;
+      const py = typeof clientY === 'number' && r.height
+        ? Math.max(0, Math.min(r.height, clientY - r.top))
+        : r.height * 0.5;
+
+      el.style.setProperty('--px', `${px.toFixed(1)}px`);
+      el.style.setProperty('--py', `${py.toFixed(1)}px`);
+      el.classList.remove('is-prism-bursting');
+      void flare.offsetWidth;
+      el.classList.add('is-prism-bursting');
+
+      clearTimeout(clearTimer);
+      clearTimer = window.setTimeout(() => {
+        el.classList.remove('is-prism-bursting');
+      }, 500);
+    };
+
+    el.addEventListener('pointerdown', (e) => {
+      trigger(e.clientX, e.clientY);
+    });
+    el.addEventListener('click', (e) => {
+      // Handle keyboard activation (Enter/Space) which emits detail === 0 without pointerdown
+      if (e.detail === 0) trigger();
+    });
+  };
+
+  bindPrismReflection(workstationBtn, { subtle: false });
+  bindPrismReflection(contactBtn, { subtle: true });
+  navItems.forEach((btn) => bindPrismReflection(btn, { subtle: true }));
 
   // Top-left nav pill actions
   navItems.forEach((btn) => {
@@ -312,13 +358,7 @@ export function initHero(
     onOpenContact?.();
   });
 
-  // Act 1 CTAs
-  exploreBtn?.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    startSystemsDive({ autoPlay: true });
-  });
-
+  // Act 1 Right Anchor CTA
   workstationBtn?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -332,8 +372,7 @@ export function initHero(
     el?.addEventListener('pointerleave', () => avatar.setHoverMood(null));
   };
 
-  bindMood(exploreBtn, 'excited');
-  bindMood(workstationBtn, 'warm');
+  bindMood(workstationBtn, 'excited');
   bindMood(contactBtn, 'playful');
   bindMood(headHit, 'warm');
 

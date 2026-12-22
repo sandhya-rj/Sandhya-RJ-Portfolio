@@ -41,34 +41,37 @@ const FRAGMENT_SHADER = /* glsl */ `
       sin(uv.x * 15.0 + yr * 0.5 - phase * 0.30) * 0.20;
 
     float f = clamp(w * 0.5 + 0.5, 0.0, 1.0);
-    f = pow(f, 1.75);
 
     vec2 asp = vec2(uRes.x / max(uRes.y, 1.0), 1.0);
     float d = distance(uv * asp, uMouse * asp);
-    f += smoothstep(0.52, 0.0, d) * 0.46;
+    float spot = smoothstep(0.54, 0.0, d);
 
-    // --- Studio Ice (uTheme = 0.0) ---
-    vec3 ice0 = vec3(0.118, 0.302, 0.549); // #1E4D8C rich slate-blue trough
-    vec3 ice1 = vec3(0.290, 0.561, 0.886); // #4A8FE2 cerulean rib mid-shadow
-    vec3 ice2 = vec3(0.765, 0.878, 0.988); // #C3E0FC crisp pale ice-blue midtone
-    vec3 ice3 = vec3(0.957, 0.980, 1.000); // #F4FAFF frosty alabaster highlight
+    // --- Studio Ice (uTheme = 0.0): High-contrast luminous white bands & crisp ice-blue ribs ---
+    float fIce = clamp(pow(f, 1.18) + spot * 0.42, 0.0, 1.0);
+    // Gentle architectural bright zones near left/right edges so sharp dark ink reads effortlessly
+    float edgeBright = smoothstep(0.42, 0.06, uv.x) * 0.16 + smoothstep(0.58, 0.94, uv.x) * 0.14;
+    fIce = clamp(fIce + edgeBright, 0.0, 1.0);
 
-    vec3 colIce = mix(ice0, ice1, smoothstep(0.05, 0.38, f));
-    colIce = mix(colIce, ice2, smoothstep(0.32, 0.72, f));
-    colIce = mix(colIce, ice3, smoothstep(0.68, 1.05, f));
-    // Soft lift so Studio Ice stays luminous & glacial
-    colIce = mix(colIce, ice2, 0.28);
+    vec3 ice0 = vec3(0.325, 0.576, 0.855); // #5393DA crisp architectural ice-blue rib shadow
+    vec3 ice1 = vec3(0.580, 0.773, 0.961); // #94C5F5 luminous sky-ice rib midtone
+    vec3 ice2 = vec3(0.867, 0.933, 0.996); // #DDEEFE crystalline frost band
+    vec3 ice3 = vec3(1.000, 1.000, 1.000); // #FFFFFF pure pearl-white specular light band
+
+    vec3 colIce = mix(ice0, ice1, smoothstep(0.06, 0.34, fIce));
+    colIce = mix(colIce, ice2, smoothstep(0.30, 0.58, fIce));
+    colIce = mix(colIce, ice3, smoothstep(0.52, 0.78, fIce));
 
     // --- Arctic Night (uTheme = 1.0) ---
+    float fNight = pow(f, 1.75) + spot * 0.46;
     vec3 nt0 = vec3(0.012, 0.035, 0.078); // #030914 abyssal navy trough
     vec3 nt1 = vec3(0.051, 0.192, 0.408); // #0D3168 deep cobalt rib
     vec3 nt2 = vec3(0.302, 0.651, 1.000); // #4DA6FF glowing glacial cyan shaft
     vec3 nt3 = vec3(0.847, 0.945, 1.000); // #D8F1FF luminous ice highlight
 
-    vec3 colNight = mix(nt0, nt1, smoothstep(0.12, 0.55, f));
-    colNight = mix(colNight, nt2, smoothstep(0.54, 0.92, f));
-    colNight = mix(colNight, nt3, smoothstep(0.84, 1.18, f));
-    colNight = mix(colNight, vec3(0.0), smoothstep(0.12, 0.0, f) * 0.26);
+    vec3 colNight = mix(nt0, nt1, smoothstep(0.12, 0.55, fNight));
+    colNight = mix(colNight, nt2, smoothstep(0.54, 0.92, fNight));
+    colNight = mix(colNight, nt3, smoothstep(0.84, 1.18, fNight));
+    colNight = mix(colNight, vec3(0.0), smoothstep(0.12, 0.0, fNight) * 0.26);
 
     return mix(colIce, colNight, uTheme);
   }
@@ -93,15 +96,15 @@ const FRAGMENT_SHADER = /* glsl */ `
       field(vec2(sx - disp, uv.y)).b
     );
 
-    // Glossy vertical rib specular crest + subtle flute valley shadow
-    float crest = pow(max(0.0, 1.0 - abs(lens) * 2.35), 10.0);
-    float valley = smoothstep(0.37, 0.50, abs(lens));
+    // Crisp vertical rib specular crest + architectural flute valley contrast
+    float crest = pow(max(0.0, 1.0 - abs(lens) * 2.45), 9.0);
+    float valley = smoothstep(0.38, 0.50, abs(lens));
 
-    col += mix(vec3(0.95, 0.98, 1.0), vec3(0.75, 0.90, 1.0), uTheme) * crest * mix(0.20, 0.18, uTheme);
-    col *= 1.0 - valley * mix(0.18, 0.30, uTheme);
+    col += mix(vec3(1.00, 1.00, 1.00), vec3(0.78, 0.92, 1.0), uTheme) * crest * mix(0.32, 0.20, uTheme);
+    col *= 1.0 - valley * mix(0.15, 0.30, uTheme);
 
     // Subtle film-grain anti-banding dither
-    col += (hash(gl_FragCoord.xy * 1.3) - 0.5) * 0.016;
+    col += (hash(gl_FragCoord.xy * 1.3) - 0.5) * 0.012;
 
     gl_FragColor = vec4(col, 1.0);
   }
