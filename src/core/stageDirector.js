@@ -276,15 +276,15 @@ export function initStageDirector() {
       if (stageState === 'hero') {
         const act = hero.getAct();
         if (act === 1) {
-          if (e.deltaY > 28) {
+          if (e.deltaY > 24) {
             hero.startSystemsDive({ autoPlay: false });
-            hero.scrubSystems(Math.max(0.05, Math.min(0.18, e.deltaY * 0.0014)));
+            hero.scrubSystems(Math.max(0.05, Math.min(0.14, e.deltaY * 0.0011)));
           }
           return;
         }
         if (act === 2 || act === 3) {
-          const deltaNorm = e.deltaY * 0.0012;
-          if (Math.abs(deltaNorm) < 0.002) return;
+          const deltaNorm = e.deltaY * 0.00095;
+          if (Math.abs(deltaNorm) < 0.0015) return;
           hero.scrubSystems(deltaNorm);
           return;
         }

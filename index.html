@@ -53,8 +53,14 @@
       <!-- Act 2 / Act 3 3D Wireframe Funnel Layer -->
       <div class="systems-layer" id="systems-layer" aria-hidden="true">
         <canvas class="systems-layer__canvas" id="systems-canvas"></canvas>
-        <div class="systems-layer__vignette" aria-hidden="true"></div>
+        <div class="systems-layer__vignette" id="systems-vignette" aria-hidden="true"></div>
         <div class="systems-layer__cards" id="systems-cards" role="region" aria-label="Flagship projects"></div>
+        <div class="systems-progress" id="systems-progress" aria-hidden="true">
+          <span class="systems-progress__stage" id="systems-progress-stage">01</span>
+          <span class="systems-progress__track"><span class="systems-progress__fill" id="systems-progress-fill"></span></span>
+          <span class="systems-progress__label">SCROLL TO DIVE</span>
+          <button type="button" class="systems-progress__jump" id="systems-jump-finale">Finale &rarr;</button>
+        </div>
         <div class="portal-aura" id="portal-aura" aria-hidden="true"></div>
       </div>
 
