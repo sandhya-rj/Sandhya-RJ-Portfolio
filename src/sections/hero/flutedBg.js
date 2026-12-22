@@ -81,27 +81,51 @@ const FRAGMENT_SHADER = /* glsl */ `
     float lens = fract(x) - 0.5;
     float center = (id + 0.5) / rods;
 
+    // Smooth edge softening across outer ~28% left and right so typography stays razor-sharp
+    float edgeMask = max(
+      1.0 - smoothstep(0.0, 0.30, uv.x),
+      smoothstep(0.70, 1.0, uv.x)
+    );
+    float edgeSoft = edgeMask * edgeMask * (3.0 - 2.0 * edgeMask);
+
     // Cylindrical glass cubic refraction bend + subtle RGB dispersion
-    float mag = 1.7;
+    float mag = mix(1.7, 0.32, edgeSoft);
     float bend = lens - (lens * lens * lens) * 0.6;
     float sx = center + bend * (mag / rods);
-    float disp = lens * (2.0 / rods);
+    float disp = lens * (mix(2.0, 0.25, edgeSoft) / rods);
 
-    vec3 col = vec3(
+    vec3 sharpCol = vec3(
       field(vec2(sx + disp, uv.y)).r,
       field(vec2(sx, uv.y)).g,
       field(vec2(sx - disp, uv.y)).b
     );
 
-    // Glossy vertical rib specular crest + subtle flute valley shadow
-    float crest = pow(max(0.0, 1.0 - abs(lens) * 2.35), 10.0);
-    float valley = smoothstep(0.37, 0.50, abs(lens));
+    // Soft horizontally diffused field for calm, high-contrast editorial margins
+    vec3 softCol = (
+      field(vec2(uv.x, uv.y)) * 0.44 +
+      field(vec2(uv.x - 0.03, uv.y)) * 0.20 +
+      field(vec2(uv.x + 0.03, uv.y)) * 0.20 +
+      field(vec2(uv.x - 0.06, uv.y)) * 0.08 +
+      field(vec2(uv.x + 0.06, uv.y)) * 0.08
+    );
+
+    // Gently push margin tone toward calm alabaster-ice (light) or deep obsidian-navy (night)
+    vec3 calmIce = mix(softCol, vec3(0.890, 0.945, 0.996), 0.46);
+    vec3 calmNight = mix(softCol, vec3(0.024, 0.063, 0.125), 0.56);
+    vec3 calmEdge = mix(calmIce, calmNight, uTheme);
+
+    vec3 col = mix(sharpCol, calmEdge, edgeSoft * 0.88);
+
+    // Glossy vertical rib specular crest + subtle flute valley shadow (softened cleanly at edges)
+    float ribWeight = 1.0 - edgeSoft * 0.86;
+    float crest = pow(max(0.0, 1.0 - abs(lens) * 2.35), 10.0) * ribWeight;
+    float valley = smoothstep(0.37, 0.50, abs(lens)) * ribWeight;
 
     col += mix(vec3(0.95, 0.98, 1.0), vec3(0.75, 0.90, 1.0), uTheme) * crest * mix(0.20, 0.18, uTheme);
     col *= 1.0 - valley * mix(0.18, 0.30, uTheme);
 
     // Subtle film-grain anti-banding dither
-    col += (hash(gl_FragCoord.xy * 1.3) - 0.5) * 0.016;
+    col += (hash(gl_FragCoord.xy * 1.3) - 0.5) * 0.014;
 
     gl_FragColor = vec4(col, 1.0);
   }

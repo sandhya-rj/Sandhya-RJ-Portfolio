@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Sandhya RJ — Portfolio</title>
+  <title>Sandhya RJ — AI Systems Engineer</title>
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,7 +21,7 @@
   </script>
 </head>
 <body>
-  <!-- Underlying 3D Workstation 01 stage (automatic camera flow, zero manual view buttons) -->
+  <!-- Underlying 3D Workstation 01 stage -->
   <section class="ws-stage" id="workstation-stage" aria-label="Sandhya RJ Workstation 01">
     <div class="ws-webgl" id="ws-webgl"></div>
     <div class="ws-css3d" id="ws-css3d"></div>
@@ -29,107 +29,135 @@
 
     <div class="ws-hud" id="ws-hud">
       <div class="ws-hud__topleft">
-        <button type="button" class="ws-intro-btn" id="ws-intro-btn" aria-label="Return to Intro">&larr; Intro</button>
+        <button type="button" class="ws-intro-btn" id="ws-intro-btn" aria-label="Return to Home">&larr; Home</button>
         <div class="ws-hud__label">
           <div class="ws-hud__name">SANDHYA RJ</div>
           <div class="ws-hud__sub">WORKSTATION 01</div>
         </div>
       </div>
 
-      <div class="ws-hud__clock" id="ws-hud-clock">17:00</div>
+      <div class="ws-hud__clock" id="ws-hud-clock">10:04</div>
 
       <button type="button" class="ws-wake-pill" id="ws-wake-pill">Wake display</button>
     </div>
   </section>
 
-  <!-- Asymmetric Editorial Hero stage (shrinks cleanly into the 24" iMac glass on pullback) -->
-  <section class="hero is-entered" id="hero-stage" aria-label="Sandhya RJ Portfolio Hero">
+  <!-- Unified Opening Experience (Act 1 Hero, Act 2 Systems Funnel, Act 3 Portal Finale) -->
+  <section class="hero is-entered" id="hero-stage" data-act="1" aria-label="Sandhya RJ Portfolio">
+    <!-- Layer 0: Act 1 Fluted Ice Glass + Act 2/3 Obsidian-Glacial Wireframe Funnel + Shared Living Head -->
     <div class="hero__visual" id="hero-visual-layer">
       <canvas class="hero__fluted" aria-hidden="true"></canvas>
-      <div class="hero__aura" aria-hidden="true"></div>
       <div class="hero__scrim hero__scrim--left" aria-hidden="true"></div>
       <div class="hero__scrim hero__scrim--right" aria-hidden="true"></div>
+
+      <!-- Act 2 / Act 3 3D Wireframe Funnel Layer -->
+      <div class="systems-layer" id="systems-layer" aria-hidden="true">
+        <canvas class="systems-layer__canvas" id="systems-canvas"></canvas>
+        <div class="systems-layer__vignette" aria-hidden="true"></div>
+        <div class="systems-layer__cards" id="systems-cards" role="region" aria-label="Flagship projects"></div>
+        <div class="portal-aura" id="portal-aura" aria-hidden="true"></div>
+      </div>
+
+      <div class="hero__aura" aria-hidden="true"></div>
+      <!-- Single shared living 2.5D/3D head canvas (reused in Act 1 Hero and Act 3 Portal Finale) -->
       <canvas class="hero__avatar" aria-hidden="true"></canvas>
     </div>
 
+    <!-- Layer 1: Persistent HUD Chrome + Act 1 Content + Act 3 Portal Controls -->
     <div class="hero__chrome" id="hero-chrome-layer">
+      <!-- Persistent Top HUD Bar (Glacial Dark Frosted Pills) -->
+      <header class="hud-topbar" aria-label="Primary navigation">
+        <nav class="hud-pill hud-nav" aria-label="Sections">
+          <button type="button" class="hud-nav__item is-active" data-nav="home">Home</button>
+          <button type="button" class="hud-nav__item" data-nav="systems">Systems</button>
+          <button type="button" class="hud-nav__item" data-nav="workstation">Workstation</button>
+          <button type="button" class="hud-nav__item" data-nav="about">About</button>
+        </nav>
+
+        <div class="hud-cluster">
+          <div class="hud-pill hud-clock" id="hud-clock" aria-live="off">Tue 22 Dec, 10:04</div>
+          <div class="hud-pill hud-status" aria-label="Availability status">
+            <span class="hud-status__dot" aria-hidden="true"></span>
+            <span class="hud-status__text">Available for Work</span>
+          </div>
+          <button type="button" class="hud-pill hud-contact" id="hud-contact-btn">
+            <span>Contact Me</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+              <path d="M3.5 7l8.5 6 8.5-6"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Shared head interactive target & Act 1 thought pill -->
       <button
         type="button"
         class="hero__head-hit"
+        id="hero-head-hit"
         aria-label="Interact with avatar"
       ></button>
       <div class="hero__thought" role="status" aria-live="polite"></div>
 
-      <header class="hero__topbar">
-        <a href="#hero" class="hero__brand">SANDHYA RJ<sup>&reg;</sup></a>
-        <div class="hero__status">
-          <span class="hero__dot" aria-hidden="true"></span>
-          <span>CURRENTLY BUILDING SOMETHING. PROBABLY.</span>
-        </div>
-      </header>
-
-      <!-- Left Editorial Column (vertically centered, left third) -->
+      <!-- Act 1 Left Editorial Personal Brand -->
       <div class="hero__left-col">
-        <div class="hero__kicker">01 / PERSONAL PORTFOLIO</div>
-        <h1 class="hero__headline">
-          <span class="hero__mask"><span class="hero__mask-line hero__mask-line--1">I wonder if</span></span>
-          <span class="hero__mask"><span class="hero__mask-line hero__mask-line--2">I can build that.</span></span>
+        <h1 class="hero__name">
+          <span class="hero__mask"><span class="hero__mask-line hero__mask-line--1">Sandhya RJ</span></span>
         </h1>
-        <p class="hero__bio">
-          That's usually how it starts. One interesting idea, a few too many browser tabs, and suddenly I'm deep into building something. I explore AI, engineer software and turn my curiosities into actual projects.
-        </p>
+        <div class="hero__role">AI Systems Engineer</div>
+        <p class="hero__thesis">I build the systems layer beneath AI. Runtimes, execution boundaries, and deterministic reliability where models meet real software.</p>
       </div>
 
-      <!-- Right Architectural Counterbalance (mid/lower-right third) -->
+      <!-- Act 1 Right Anchor Controls -->
       <div class="hero__right-col">
-        <div class="hero__rule" aria-hidden="true"></div>
-        <div class="hero__meta">
-          <div>AI &amp; SYSTEMS ENGINEER</div>
-          <div>LOCAL-FIRST SOFTWARE</div>
-          <div>COIMBATORE, IN</div>
-        </div>
-        <button type="button" class="hero__cta" id="hero-enter-btn">
+        <button type="button" class="hero__cta" id="hero-explore-btn">
           <span class="kinetic-roll">
-            <span class="kinetic-roll__a">Enter Workstation</span>
-            <span class="kinetic-roll__b" aria-hidden="true">Enter Workstation</span>
+            <span class="kinetic-roll__a">Explore Systems <span class="cta-arrow" aria-hidden="true">&rarr;</span></span>
+            <span class="kinetic-roll__b" aria-hidden="true">Explore Systems <span class="cta-arrow">&rarr;</span></span>
           </span>
         </button>
+        <button type="button" class="hero__secondary-cta" id="hero-workstation-btn">
+          Open Workstation
+        </button>
       </div>
 
-      <!-- Whisper-quiet bottom rail -->
-      <footer class="hero__bottom-bar">
-        <button
-          type="button"
-          class="hero__theme-btn"
-          aria-label="Switch to Arctic Night theme"
-          aria-pressed="false"
-        >
-          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-          </svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
+      <!-- Act 3 Portal Finale Overlay (centered with shared living head) -->
+      <div class="portal-ui" id="portal-ui" aria-hidden="true">
+        <button type="button" class="portal-bubble" id="portal-bubble" aria-label="Click to open workstation">
+          click to open
         </button>
+        <button type="button" class="portal-hit" id="portal-head-hit" aria-label="Open workstation"></button>
+        <button type="button" class="portal-cta" id="portal-open-btn">
+          <span>Open Workstation</span>
+          <span class="portal-cta__arrow" aria-hidden="true">&rarr;</span>
+        </button>
+        <div class="portal-replay" aria-hidden="true">&uarr; Scroll up to replay</div>
+      </div>
 
-        <div class="hero__scroll-cue" aria-hidden="true">
-          <span class="hero__scroll-line"><span></span></span>
-          <span class="hero__scroll-label">Scroll to step back</span>
+      <!-- Persistent Bottom Bar -->
+      <footer class="hud-bottombar">
+        <div class="hud-bottom-left">
+          <button
+            type="button"
+            class="hero__theme-btn"
+            aria-label="Switch to Arctic Night theme"
+            aria-pressed="false"
+          >
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+          <span class="hud-copyright">Copyright &copy; 2026 by Sandhya RJ</span>
         </div>
 
-        <nav class="hero__social" aria-label="Links">
-          <a href="https://github.com/sandhya-rj" target="_blank" rel="noopener noreferrer" class="hero__social-link">
-            <span class="kinetic-roll"><span class="kinetic-roll__a">GitHub</span><span class="kinetic-roll__b" aria-hidden="true">GitHub</span></span>
-          </a>
-          <span class="hero__social-dot" aria-hidden="true">&middot;</span>
-          <a href="https://www.linkedin.com/in/sandhya-rj/" target="_blank" rel="noopener noreferrer" class="hero__social-link">
-            <span class="kinetic-roll"><span class="kinetic-roll__a">LinkedIn</span><span class="kinetic-roll__b" aria-hidden="true">LinkedIn</span></span>
-          </a>
-          <span class="hero__social-dot" aria-hidden="true">&middot;</span>
-          <a href="mailto:sandhyarj777@gmail.com" class="hero__social-link">
-            <span class="kinetic-roll"><span class="kinetic-roll__a">Email</span><span class="kinetic-roll__b" aria-hidden="true">Email</span></span>
-          </a>
+        <nav class="hud-social" aria-label="External links">
+          <a href="https://github.com/sandhya-rj" target="_blank" rel="noopener noreferrer" class="hud-social__link">GitHub</a>
+          <a href="https://www.linkedin.com/in/sandhya-rj/" target="_blank" rel="noopener noreferrer" class="hud-social__link">LinkedIn</a>
+          <a href="mailto:sandhyarj777@gmail.com" class="hud-social__link">Email</a>
         </nav>
       </footer>
     </div>
