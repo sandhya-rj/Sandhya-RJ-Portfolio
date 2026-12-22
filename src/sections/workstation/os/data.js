@@ -2,7 +2,6 @@ export const LINKS = {
   github: 'https://github.com/sandhya-rj',
   linkedin: 'https://www.linkedin.com/in/sandhya-rj/',
   portfolioRepo: 'https://github.com/sandhya-rj/Sandhya-RJ-Portfolio',
-  portfolioVsCode: 'https://github1s.com/sandhya-rj/Sandhya-RJ-Portfolio',
   email: 'sandhyarj777@gmail.com',
   roblox: '@sandythebrat',
   spotifyEmbed: 'https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ?utm_source=generator&theme=0',

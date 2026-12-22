@@ -249,18 +249,82 @@ function mountProjectsGallery(container) {
   render();
 }
 
-function highlightCode(src) {
-  const escaped = escapeHtml(src);
+function highlightCodeLine(rawLine, lang) {
+  const escaped = escapeHtml(rawLine);
+  if (lang === 'Markdown') {
+    if (/^\s*#{1,6}\s/.test(rawLine)) return `<span class="vsc-tok-md-h">${escaped}</span>`;
+    return escaped
+      .replace(/(`[^`]+`)/g, '<span class="vsc-tok-str">$1</span>')
+      .replace(/(\*\*[^*]+\*\*)/g, '<span class="vsc-tok-kw">$1</span>')
+      .replace(/(\[[^\]]+\]\([^)]+\))/g, '<span class="vsc-tok-fn">$1</span>');
+  }
+  if (lang === 'HTML') {
+    return escaped.replace(
+      /(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?[a-zA-Z0-9-]+)|(\s[a-zA-Z-:]+)(=)(&quot;[^&]*&quot;|&#39;[^&]*&#39;)|(\/?&gt;)/g,
+      (m, com, tag, attr, eq, val, close) => {
+        if (com) return `<span class="vsc-tok-com">${com}</span>`;
+        if (tag) return `<span class="vsc-tok-tag">${tag}</span>`;
+        if (attr && eq && val) {
+          return `<span class="vsc-tok-attr">${attr}</span>${eq}<span class="vsc-tok-str">${val}</span>`;
+        }
+        if (close) return `<span class="vsc-tok-punct">${close}</span>`;
+        return m;
+      }
+    );
+  }
+  if (lang === 'CSS') {
+    if (/^\s*\/\*/.test(rawLine) || /\*\/\s*$/.test(rawLine)) {
+      return `<span class="vsc-tok-com">${escaped}</span>`;
+    }
+    return escaped.replace(
+      /(\/\*.*?\*\/)|(&quot;[^&]*&quot;|&#39;[^&]*&#39;)|(#[0-9a-fA-F]{3,8}\b)|(--[a-zA-Z0-9-]+)|([a-z-]+(?=\s*:))|\b(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|ms|s|deg|fr)?)\b/g,
+      (m, com, str, hex, varName, prop, num) => {
+        if (com) return `<span class="vsc-tok-com">${com}</span>`;
+        if (str) return `<span class="vsc-tok-str">${str}</span>`;
+        if (hex) return `<span class="vsc-tok-num">${hex}</span>`;
+        if (varName) return `<span class="vsc-tok-attr">${varName}</span>`;
+        if (prop) return `<span class="vsc-tok-prop">${prop}</span>`;
+        if (num) return `<span class="vsc-tok-num">${num}</span>`;
+        return m;
+      }
+    );
+  }
+  // JavaScript Dark+ tokenizer
   return escaped.replace(
-    /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|&lt;!--[\s\S]*?--&gt;)|(&quot;(?:\\.|[^&]|&(?!quot;))*&quot;|&#39;(?:\\.|[^&#])*&#39;|`[^`]*`)|\b(import|export|from|const|let|var|function|return|if|else|for|while|new|async|await|class|extends|true|false|null|undefined|try|catch|typeof|of|in)\b|\b(\d+(?:\.\d+)?)\b/g,
-    (match, comment, str, kw, num) => {
+    /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(&quot;(?:\\.|[^&]|&(?!quot;))*&quot;|&#39;(?:\\.|[^&#])*&#39;|`[^`]*`)|\b(import|export|from|default|const|let|var|function|return|if|else|for|while|switch|case|break|new|async|await|class|extends|true|false|null|undefined|try|catch|finally|throw|typeof|instanceof|of|in|void)\b|\b([a-zA-Z_$][a-zA-Z0-9_$]*)(?=\s*\()|\b(\d+(?:\.\d+)?)\b/g,
+    (match, comment, str, kw, fn, num) => {
       if (comment) return `<span class="vsc-tok-com">${comment}</span>`;
       if (str) return `<span class="vsc-tok-str">${str}</span>`;
-      if (kw) return `<span class="vsc-tok-kw">${kw}</span>`;
+      if (kw) {
+        if (/^(import|export|from|default|return|if|else|for|while|switch|case|break|async|await|try|catch|finally|throw)$/.test(kw)) {
+          return `<span class="vsc-tok-ctrl">${kw}</span>`;
+        }
+        return `<span class="vsc-tok-kw">${kw}</span>`;
+      }
+      if (fn) return `<span class="vsc-tok-fn">${fn}</span>`;
       if (num) return `<span class="vsc-tok-num">${num}</span>`;
       return match;
     }
   );
+}
+
+function renderCodeLinesHtml(src, lang) {
+  const lines = String(src).replace(/\r\n/g, '\n').split('\n');
+  return lines
+    .map(
+      (line, idx) =>
+        `<div class="vsc-line" data-line="${idx + 1}"><span class="vsc-ln" aria-hidden="true">${idx + 1}</span><span class="vsc-lc">${highlightCodeLine(line, lang) || ' '}</span></div>`
+    )
+    .join('');
+}
+
+function isolateInputEvents(el) {
+  if (!el) return;
+  ['pointerdown', 'mousedown', 'click', 'keydown', 'keyup', 'keypress'].forEach((evt) => {
+    el.addEventListener(evt, (e) => {
+      e.stopPropagation();
+    });
+  });
 }
 
 export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
@@ -469,19 +533,21 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     body.innerHTML = `<div class="skills-wrap">${renderTechStackHtml()}</div>`;
   }
 
-  /* ---------- Authentic Google Chrome (New Tab Homepage + Smart Omnibox + Bookmarks) ---------- */
+  /* ---------- Authentic Google Chrome (No Bookmarks Bar + Real Typing + Live Search SERP) ---------- */
   function buildChrome(body) {
     const GMAIL_COMPOSE_URL = `https://mail.google.com/mail/?view=cm&fs=1&to=${LINKS.email}`;
     const IMAGES_URL = 'https://www.google.com/imghp';
-    const bookmarks = [
-      { label: 'GitHub', url: LINKS.github },
-      { label: 'LinkedIn', url: LINKS.linkedin },
-      { label: 'Portfolio Repo', url: LINKS.portfolioRepo },
-      { label: 'Projects', internal: 'projects' },
-      { label: 'Search', url: 'about:newtab' },
-    ];
 
     const GOOGLE_WORDMARK_SVG = `<svg class="gntp__wordmark" viewBox="0 0 272 92" width="224" height="76" role="img" aria-label="Google">
+      <path fill="#4285F4" d="M115.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18C71.25 34.32 81.24 25 93.5 25s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44S80.99 39.2 80.99 47.18c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"/>
+      <path fill="#EA4335" d="M163.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18c0-12.85 9.99-22.18 22.25-22.18s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44s-12.51 5.46-12.51 13.44c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"/>
+      <path fill="#FBBC05" d="M209.75 26.34v39.82c0 16.38-9.66 23.07-21.08 23.07-10.75 0-17.22-7.19-19.66-13.07l8.48-3.53c1.51 3.61 5.21 7.87 11.17 7.87 7.31 0 11.84-4.51 11.84-13v-3.19h-.34c-2.18 2.69-6.38 5.04-11.68 5.04-11.09 0-21.25-9.66-21.25-22.09 0-12.52 10.16-22.26 21.25-22.26 5.29 0 9.49 2.35 11.68 4.96h.34v-3.61h9.25zm-8.56 20.92c0-7.81-5.21-13.52-11.84-13.52-6.72 0-12.35 5.71-12.35 13.52 0 7.73 5.63 13.36 12.35 13.36 6.63 0 11.84-5.63 11.84-13.36z"/>
+      <path fill="#4285F4" d="M225 3v65h-9.5V3h9.5z"/>
+      <path fill="#34A853" d="M262.02 54.48l7.56 5.04c-2.44 3.61-8.32 9.83-18.48 9.83-12.6 0-22.01-9.74-22.01-22.18 0-13.19 9.49-22.18 20.92-22.18 11.51 0 17.14 9.16 18.98 14.11l1.01 2.52-29.65 12.28c2.27 4.45 5.8 6.72 10.75 6.72 4.96 0 8.4-2.44 10.92-6.14zm-23.27-7.98l19.82-8.23c-1.09-2.77-4.37-4.7-8.23-4.7-4.95 0-11.84 4.37-11.59 12.93z"/>
+      <path fill="#EA4335" d="M35.29 41.41V32H67c.31 1.64.47 3.58.47 5.68 0 7.06-1.93 15.79-8.15 22.01-6.05 6.3-13.78 9.66-24.02 9.66C16.32 69.35.36 53.89.36 34.91.36 15.93 16.32.47 35.3.47c10.5 0 17.98 4.12 23.6 9.49l-6.64 6.64c-4.03-3.78-9.49-6.72-16.97-6.72-13.86 0-24.7 11.17-24.7 25.03 0 13.86 10.84 25.03 24.7 25.03 8.99 0 14.11-3.61 17.39-6.89 2.66-2.66 4.41-6.46 5.1-11.65l-22.49.01z"/>
+    </svg>`;
+
+    const GOOGLE_MINI_SVG = `<svg class="gserp__logo" viewBox="0 0 272 92" width="76" height="26" role="img" aria-label="Google">
       <path fill="#4285F4" d="M115.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18C71.25 34.32 81.24 25 93.5 25s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44S80.99 39.2 80.99 47.18c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"/>
       <path fill="#EA4335" d="M163.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18c0-12.85 9.99-22.18 22.25-22.18s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44s-12.51 5.46-12.51 13.44c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"/>
       <path fill="#FBBC05" d="M209.75 26.34v39.82c0 16.38-9.66 23.07-21.08 23.07-10.75 0-17.22-7.19-19.66-13.07l8.48-3.53c1.51 3.61 5.21 7.87 11.17 7.87 7.31 0 11.84-4.51 11.84-13v-3.19h-.34c-2.18 2.69-6.38 5.04-11.68 5.04-11.09 0-21.25-9.66-21.25-22.09 0-12.52 10.16-22.26 21.25-22.26 5.29 0 9.49 2.35 11.68 4.96h.34v-3.61h9.25zm-8.56 20.92c0-7.81-5.21-13.52-11.84-13.52-6.72 0-12.35 5.71-12.35 13.52 0 7.73 5.63 13.36 12.35 13.36 6.63 0 11.84-5.63 11.84-13.36z"/>
@@ -496,8 +562,12 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       <circle cx="6" cy="18" r="1.8"/><circle cx="12" cy="18" r="1.8"/><circle cx="18" cy="18" r="1.8"/>
     </svg>`;
 
-    const SEARCH_ICO_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    const SEARCH_ICO_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>
+    </svg>`;
+
+    const LOCK_ICO_SVG = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
     </svg>`;
 
     const MIC_SVG = `<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
@@ -546,14 +616,17 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       },
     ];
 
+    const searchCache = new Map();
+    let searchReqSeq = 0;
     let tabCounter = 1;
     let frostTheme = false;
     let tabs = [
       {
         id: tabCounter++,
         title: 'New Tab',
-        history: ['about:newtab'],
+        history: [{ type: 'newtab', url: 'about:newtab' }],
         histIdx: 0,
+        serpFilter: 'all',
       },
     ];
     let activeTabId = tabs[0].id;
@@ -568,46 +641,264 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
             <button type="button" class="chrome__icon-btn" data-cact="reload" aria-label="Reload">${ICONS.refresh}</button>
             <button type="button" class="chrome__icon-btn" data-cact="home" aria-label="Home">${ICONS.home}</button>
           </div>
-          <input type="text" class="chrome__url" data-curl spellcheck="false" autocomplete="off" placeholder="Search Google or type a URL" aria-label="Search Google or type a URL" />
-        </div>
-        <div class="chrome__bookmarks">
-          ${bookmarks
-            .map((bm, i) => `<button type="button" class="chrome__bm" data-cbm="${i}">${escapeHtml(bm.label)}</button>`)
-            .join('')}
+          <div class="chrome__omnibox">
+            <span class="chrome__omnibox-ico" data-comni-ico aria-hidden="true">${SEARCH_ICO_SVG}</span>
+            <input type="text" class="chrome__url" data-curl spellcheck="false" autocomplete="off" placeholder="Search Google or type a URL" aria-label="Search Google or type a URL" />
+          </div>
         </div>
         <div class="chrome__stage" data-cstage></div>
       </div>
     `;
 
-    const chromeRoot = body.querySelector('[data-chrome-root]');
     const tabsEl = body.querySelector('[data-ctabs]');
     const urlInput = body.querySelector('[data-curl]');
+    const omniIco = body.querySelector('[data-comni-ico]');
     const stageEl = body.querySelector('[data-cstage]');
+    const backBtn = body.querySelector('[data-cact="back"]');
+    const fwdBtn = body.querySelector('[data-cact="fwd"]');
+
+    isolateInputEvents(urlInput);
 
     const getActive = () => tabs.find((t) => t.id === activeTabId) || tabs[0];
 
-    const openExternal = (url) => {
-      chromeRoot.dataset.lastSearchUrl = url;
-      window.open(url, '_blank', 'noopener,noreferrer');
+    const stripHtml = (s) =>
+      String(s || '')
+        .replace(/<[^>]*>/g, '')
+        .replace(/&quot;/g, '"')
+        .replace(/&#039;|&apos;/g, "'")
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .trim();
+
+    const hostnameOf = (url) => {
+      try {
+        return new URL(url).hostname.replace(/^www\./, '');
+      } catch {
+        return 'web';
+      }
     };
 
     const normalizeInput = (raw) => {
-      const trimmed = raw.trim();
+      const trimmed = String(raw || '').trim();
       if (!trimmed || trimmed === 'about:newtab') return { type: 'newtab', url: 'about:newtab' };
+      if (/^https?:\/\/(?:www\.)?google\.com\/search\b/i.test(trimmed)) {
+        try {
+          const u = new URL(trimmed);
+          const q = u.searchParams.get('q');
+          if (q) return { type: 'search', query: q, url: `https://www.google.com/search?q=${encodeURIComponent(q)}` };
+        } catch {}
+      }
       if (/^https?:\/\//i.test(trimmed)) return { type: 'url', url: trimmed };
-      if (trimmed.includes('.') && !trimmed.includes(' ')) return { type: 'url', url: `https://${trimmed}` };
-      return { type: 'search', url: `https://www.google.com/search?q=${encodeURIComponent(trimmed)}` };
+      if (trimmed.includes('.') && !trimmed.includes(' ') && /^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) {
+        return { type: 'url', url: `https://${trimmed}` };
+      }
+      return {
+        type: 'search',
+        query: trimmed,
+        url: `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`,
+      };
     };
 
-    const handleSearchOrUrl = (raw) => {
-      const res = normalizeInput(raw);
-      if (res.type === 'newtab') {
-        navigate('about:newtab');
-      } else if (res.type === 'search') {
-        openExternal(res.url);
-      } else {
-        navigate(res.url);
+    const fetchWithTimeout = async (url, timeoutMs = 5500) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
       }
+    };
+
+    const fetchLiveSearchResults = async (query) => {
+      const key = query.trim().toLowerCase();
+      if (searchCache.has(key)) return searchCache.get(key);
+
+      const enc = encodeURIComponent(query.trim());
+      const [wikiRes, ddgRes, hnRes] = await Promise.allSettled([
+        fetchWithTimeout(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${enc}&srlimit=6&utf8=&format=json&origin=*`),
+        fetchWithTimeout(`https://api.duckduckgo.com/?q=${enc}&format=json&no_html=1&skip_disambig=1`),
+        fetchWithTimeout(`https://hn.algolia.com/api/v1/search?query=${enc}&hitsPerPage=6`),
+      ]);
+
+      let knowledge = null;
+      const results = [];
+
+      if (ddgRes.status === 'fulfilled' && ddgRes.value) {
+        const d = ddgRes.value;
+        if (d.AbstractText) {
+          knowledge = {
+            title: d.Heading || query,
+            text: d.AbstractText,
+            source: d.AbstractSource || 'DuckDuckGo',
+            url: d.AbstractURL || `https://duckduckgo.com/?q=${enc}`,
+          };
+        }
+        if (Array.isArray(d.RelatedTopics)) {
+          for (const topic of d.RelatedTopics.slice(0, 3)) {
+            if (topic && topic.FirstURL && topic.Text) {
+              results.push({
+                kind: 'web',
+                site: hostnameOf(topic.FirstURL),
+                breadcrumb: topic.FirstURL,
+                title: topic.Text.split(' - ')[0].slice(0, 72),
+                snippet: topic.Text,
+                url: topic.FirstURL,
+                badge: 'D',
+                badgeBg: '#de5833',
+              });
+            }
+          }
+        }
+      }
+
+      if (wikiRes.status === 'fulfilled' && wikiRes.value?.query?.search) {
+        for (const item of wikiRes.value.query.search) {
+          const url = `https://en.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, '_'))}`;
+          const snippet = stripHtml(item.snippet);
+          results.push({
+            kind: 'wiki',
+            site: 'Wikipedia',
+            breadcrumb: `en.wikipedia.org › wiki › ${item.title.replace(/ /g, '_')}`,
+            title: `${item.title} — Wikipedia`,
+            snippet: snippet ? `${snippet}...` : `Encyclopedia entry for ${item.title}.`,
+            url,
+            badge: 'W',
+            badgeBg: '#1f2937',
+          });
+          if (!knowledge && item === wikiRes.value.query.search[0] && snippet) {
+            knowledge = {
+              title: item.title,
+              text: `${snippet}...`,
+              source: 'Wikipedia',
+              url,
+            };
+          }
+        }
+      }
+
+      if (hnRes.status === 'fulfilled' && Array.isArray(hnRes.value?.hits)) {
+        for (const hit of hnRes.value.hits) {
+          const targetUrl = hit.url || `https://news.ycombinator.com/item?id=${hit.objectID}`;
+          const title = hit.title || hit.story_title || '';
+          if (!title) continue;
+          const host = hostnameOf(targetUrl);
+          results.push({
+            kind: 'tech',
+            site: host === 'news.ycombinator.com' ? 'Hacker News' : host,
+            breadcrumb: targetUrl.length > 68 ? `${targetUrl.slice(0, 68)}…` : targetUrl,
+            title,
+            snippet: `${hit.points || 0} points · ${hit.num_comments || 0} comments · by ${hit.author || 'community'} on Hacker News discussion.`,
+            url: targetUrl,
+            badge: 'H',
+            badgeBg: '#ff6600',
+          });
+        }
+      }
+
+      const payload = { knowledge, results, timestamp: Date.now() };
+      if (results.length > 0 || knowledge) {
+        searchCache.set(key, payload);
+      }
+      return payload;
+    };
+
+    const bindAutocomplete = (inputEl, formEl, acListEl) => {
+      let acTimer = 0;
+      let acItems = [];
+      let acIdx = -1;
+      let acSeq = 0;
+
+      const closeAc = () => {
+        acItems = [];
+        acIdx = -1;
+        acListEl.innerHTML = '';
+        acListEl.hidden = true;
+        formEl.classList.remove('has-ac');
+      };
+
+      const renderAc = () => {
+        if (!acItems.length) {
+          closeAc();
+          return;
+        }
+        acListEl.innerHTML = acItems
+          .map(
+            (text, i) => `
+            <button type="button" class="gntp__ac-item ${i === acIdx ? 'is-selected' : ''}" data-ac-idx="${i}">
+              <span class="gntp__ac-ico" aria-hidden="true">${SEARCH_ICO_SVG}</span>
+              <span class="gntp__ac-txt">${escapeHtml(text)}</span>
+            </button>
+          `
+          )
+          .join('');
+        acListEl.hidden = false;
+        formEl.classList.add('has-ac');
+        acListEl.querySelectorAll('[data-ac-idx]').forEach((btn) => {
+          btn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const chosen = acItems[Number(btn.dataset.acIdx)];
+            if (chosen) {
+              inputEl.value = chosen;
+              closeAc();
+              handleSearchOrUrl(chosen);
+            }
+          });
+        });
+      };
+
+      inputEl.addEventListener('input', () => {
+        const q = inputEl.value.trim();
+        clearTimeout(acTimer);
+        if (q.length < 2) {
+          closeAc();
+          return;
+        }
+        const mySeq = ++acSeq;
+        acTimer = setTimeout(async () => {
+          try {
+            const data = await fetchWithTimeout(
+              `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=6&format=json&origin=*`,
+              3500
+            );
+            if (mySeq !== acSeq) return;
+            acItems = Array.isArray(data?.[1]) ? data[1] : [];
+            acIdx = -1;
+            renderAc();
+          } catch {
+            if (mySeq === acSeq) closeAc();
+          }
+        }, 180);
+      });
+
+      inputEl.addEventListener('keydown', (e) => {
+        if (acListEl.hidden || !acItems.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          acIdx = (acIdx + 1) % acItems.length;
+          inputEl.value = acItems[acIdx];
+          renderAc();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          acIdx = (acIdx - 1 + acItems.length) % acItems.length;
+          inputEl.value = acItems[acIdx];
+          renderAc();
+        } else if (e.key === 'Escape') {
+          closeAc();
+        }
+      });
+
+      inputEl.addEventListener('blur', () => {
+        setTimeout(closeAc, 120);
+      });
+    };
+
+    const syncNavButtons = (tab) => {
+      if (backBtn) backBtn.disabled = tab.histIdx <= 0;
+      if (fwdBtn) fwdBtn.disabled = tab.histIdx >= tab.history.length - 1;
     };
 
     const renderTabs = () => {
@@ -615,7 +906,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         tabs
           .map(
             (t) => `
-            <div class="chrome__tab ${t.id === activeTabId ? 'is-active' : ''}" data-ctab="${t.id}">
+            <div class="chrome__tab ${t.id === activeTabId ? 'is-active' : ''}" data-ctab="${t.id}" title="${escapeHtml(t.title)}">
               <span class="chrome__tab-title">${escapeHtml(t.title)}</span>
               ${tabs.length > 1 ? `<button type="button" class="chrome__tab-close" data-cclose="${t.id}" aria-label="Close tab">${ICONS.close}</button>` : ''}
             </div>
@@ -640,20 +931,158 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         });
       });
       tabsEl.querySelector('[data-cnew]')?.addEventListener('click', () => {
-        const nt = { id: tabCounter++, title: 'New Tab', history: ['about:newtab'], histIdx: 0 };
+        const nt = {
+          id: tabCounter++,
+          title: 'New Tab',
+          history: [{ type: 'newtab', url: 'about:newtab' }],
+          histIdx: 0,
+          serpFilter: 'all',
+        };
         tabs.push(nt);
         activeTabId = nt.id;
         renderView();
       });
     };
 
+    const renderSerpResults = (serpBodyEl, query, payload, filter) => {
+      const enc = encodeURIComponent(query);
+      const googleUrl = `https://www.google.com/search?q=${enc}`;
+      const filtered = (payload.results || []).filter((r) => {
+        if (filter === 'wiki') return r.kind === 'wiki';
+        if (filter === 'tech') return r.kind === 'tech';
+        return true;
+      });
+
+      const knowledgeHtml =
+        filter === 'all' && payload.knowledge
+          ? `
+          <aside class="gserp__knowledge">
+            <div class="gserp__k-head">
+              <h3>${escapeHtml(payload.knowledge.title)}</h3>
+              <span class="gserp__k-src">${escapeHtml(payload.knowledge.source)}</span>
+            </div>
+            <p>${escapeHtml(payload.knowledge.text)}</p>
+            <a href="${escapeHtml(payload.knowledge.url)}" target="_blank" rel="noopener noreferrer">Read more on ${escapeHtml(payload.knowledge.source)} &#8599;</a>
+          </aside>
+        `
+          : '';
+
+      const itemsHtml = filtered.length
+        ? filtered
+            .map(
+              (r) => `
+              <article class="gserp__item">
+                <div class="gserp__site">
+                  <span class="gserp__fav" style="background:${r.badgeBg};">${escapeHtml(r.badge)}</span>
+                  <div class="gserp__site-meta">
+                    <span class="gserp__site-name">${escapeHtml(r.site)}</span>
+                    <span class="gserp__site-url">${escapeHtml(r.breadcrumb)}</span>
+                  </div>
+                </div>
+                <a class="gserp__title" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.title)}</a>
+                <p class="gserp__snippet">${escapeHtml(r.snippet)}</p>
+              </article>
+            `
+            )
+            .join('')
+        : `
+          <div class="gserp__empty">
+            <p>No live ${filter === 'all' ? '' : `${escapeHtml(filter)} `}results could be fetched for <strong>${escapeHtml(query)}</strong> right now.</p>
+            <a class="gserp__google-link" href="${googleUrl}" target="_blank" rel="noopener noreferrer">Search "${escapeHtml(query)}" on Google.com &#8599;</a>
+          </div>
+        `;
+
+      serpBodyEl.innerHTML = `
+        <div class="gserp__stats">Showing live web results for <strong>${escapeHtml(query)}</strong> (${filtered.length} ${filtered.length === 1 ? 'result' : 'results'})</div>
+        ${knowledgeHtml}
+        <div class="gserp__list">${itemsHtml}</div>
+        <div class="gserp__foot">
+          <a class="gserp__google-link" href="${googleUrl}" target="_blank" rel="noopener noreferrer">View full results on Google.com &#8599;</a>
+        </div>
+      `;
+    };
+
+    const renderSerpView = (tab, entry) => {
+      const query = entry.query || '';
+      const enc = encodeURIComponent(query);
+      const googleUrl = `https://www.google.com/search?q=${enc}`;
+      const activeFilter = tab.serpFilter || 'all';
+
+      stageEl.innerHTML = `
+        <div class="gserp" data-gserp>
+          <header class="gserp__header">
+            <div class="gserp__top">
+              <button type="button" class="gserp__logo-btn" data-gserp-home aria-label="Google Home">${GOOGLE_MINI_SVG}</button>
+              <form class="gserp__form" data-gserp-form role="search">
+                <input type="text" class="gserp__input" data-gserp-input value="${escapeHtml(query)}" autocomplete="off" spellcheck="false" aria-label="Search Google" />
+                <button type="button" class="gserp__clear" data-gserp-clear aria-label="Clear search">&times;</button>
+                <button type="submit" class="gserp__submit" aria-label="Search">${SEARCH_ICO_SVG}</button>
+                <div class="gntp__ac" data-gserp-ac hidden></div>
+              </form>
+            </div>
+            <nav class="gserp__tabs" aria-label="Search filters">
+              <button type="button" class="gserp__tab ${activeFilter === 'all' ? 'is-active' : ''}" data-sfilter="all">All</button>
+              <button type="button" class="gserp__tab ${activeFilter === 'tech' ? 'is-active' : ''}" data-sfilter="tech">Tech</button>
+              <button type="button" class="gserp__tab ${activeFilter === 'wiki' ? 'is-active' : ''}" data-sfilter="wiki">Wiki</button>
+              <a class="gserp__tab gserp__tab--ext" href="${googleUrl}" target="_blank" rel="noopener noreferrer">Open on Google &#8599;</a>
+            </nav>
+          </header>
+          <main class="gserp__body" data-gserp-body>
+            <div class="gserp__loading">Searching live web sources for <strong>${escapeHtml(query)}</strong>&hellip;</div>
+          </main>
+        </div>
+      `;
+
+      const form = stageEl.querySelector('[data-gserp-form]');
+      const input = stageEl.querySelector('[data-gserp-input]');
+      const clearBtn = stageEl.querySelector('[data-gserp-clear]');
+      const acList = stageEl.querySelector('[data-gserp-ac]');
+      const serpBody = stageEl.querySelector('[data-gserp-body]');
+
+      isolateInputEvents(input);
+      bindAutocomplete(input, form, acList);
+
+      stageEl.querySelector('[data-gserp-home]').addEventListener('click', () => {
+        navigate({ type: 'newtab', url: 'about:newtab' });
+      });
+
+      clearBtn.addEventListener('click', () => {
+        input.value = '';
+        input.focus();
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!input.value.trim()) return;
+        handleSearchOrUrl(input.value);
+      });
+
+      let loadedPayload = null;
+      stageEl.querySelectorAll('[data-sfilter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tab.serpFilter = btn.dataset.sfilter;
+          stageEl.querySelectorAll('[data-sfilter]').forEach((b) => b.classList.toggle('is-active', b.dataset.sfilter === tab.serpFilter));
+          if (loadedPayload) renderSerpResults(serpBody, query, loadedPayload, tab.serpFilter);
+        });
+      });
+
+      const reqId = ++searchReqSeq;
+      fetchLiveSearchResults(query).then((payload) => {
+        if (reqId !== searchReqSeq) return;
+        loadedPayload = payload;
+        renderSerpResults(serpBody, query, payload, tab.serpFilter || 'all');
+      });
+    };
+
     const renderView = () => {
       const tab = getActive();
-      const current = tab.history[tab.histIdx];
+      const entry = tab.history[tab.histIdx];
+      syncNavButtons(tab);
       renderTabs();
-      urlInput.value = current === 'about:newtab' ? '' : current;
 
-      if (current === 'about:newtab') {
+      if (entry.type === 'newtab') {
+        urlInput.value = '';
+        omniIco.innerHTML = SEARCH_ICO_SVG;
         stageEl.innerHTML = `
           <div class="gntp ${frostTheme ? 'is-frost' : ''}" data-gntp>
             <header class="gntp__top">
@@ -689,6 +1118,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
                   <span class="gntp__tool-ico">${MIC_SVG}</span>
                   <span class="gntp__tool-ico">${LENS_SVG}</span>
                 </span>
+                <div class="gntp__ac" data-gntp-ac hidden></div>
               </form>
 
               <nav class="gntp__shortcuts" aria-label="Shortcuts">
@@ -716,15 +1146,18 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         const gntpEl = stageEl.querySelector('[data-gntp]');
         const form = stageEl.querySelector('[data-gntp-form]');
         const input = stageEl.querySelector('[data-gntp-input]');
+        const acList = stageEl.querySelector('[data-gntp-ac]');
         const appsBtn = stageEl.querySelector('[data-gntp-apps]');
         const appsPop = stageEl.querySelector('[data-gntp-pop]');
         const customizeBtn = stageEl.querySelector('[data-gntp-customize]');
 
+        isolateInputEvents(input);
+        bindAutocomplete(input, form, acList);
+
         form.addEventListener('submit', (e) => {
           e.preventDefault();
-          const val = input.value;
-          if (!val.trim()) return;
-          handleSearchOrUrl(val);
+          if (!input.value.trim()) return;
+          handleSearchOrUrl(input.value);
         });
 
         appsBtn.addEventListener('click', (e) => {
@@ -756,20 +1189,29 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         return;
       }
 
-      if (isBlockedFrameUrl(current)) {
-        const label = current.includes('linkedin.com')
+      if (entry.type === 'search') {
+        urlInput.value = entry.url;
+        omniIco.innerHTML = LOCK_ICO_SVG;
+        renderSerpView(tab, entry);
+        return;
+      }
+
+      urlInput.value = entry.url;
+      omniIco.innerHTML = LOCK_ICO_SVG;
+      if (isBlockedFrameUrl(entry.url)) {
+        const label = entry.url.includes('linkedin.com')
           ? 'LinkedIn'
-          : current.includes('Sandhya-RJ-Portfolio')
+          : entry.url.includes('Sandhya-RJ-Portfolio')
           ? 'Sandhya-RJ-Portfolio'
-          : 'GitHub';
+          : hostnameOf(entry.url);
         stageEl.innerHTML = `
           <div class="chrome__fallback">
             <div class="chrome__fallback-card">
               <h3>${escapeHtml(label)}</h3>
               <p>This domain restricts embedded frames via browser security headers (X-Frame-Options). Open it directly in a new tab:</p>
-              <div class="chrome__fallback-url">${escapeHtml(current)}</div>
-              <a class="os-btn" href="${escapeHtml(current)}" target="_blank" rel="noopener noreferrer">
-                <span>Open in New Tab</span>
+              <div class="chrome__fallback-url">${escapeHtml(entry.url)}</div>
+              <a class="os-btn" href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">
+                <span>Open in New Tab &#8599;</span>
               </a>
             </div>
           </div>
@@ -777,21 +1219,40 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         return;
       }
 
-      stageEl.innerHTML = `<iframe class="chrome__iframe" src="${escapeHtml(current)}" title="Chrome Browser" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>`;
+      stageEl.innerHTML = `
+        <div class="chrome__frame-wrap">
+          <div class="chrome__frame-bar">
+            <span>Blocked by site security?</span>
+            <a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">Open in new tab &#8599;</a>
+          </div>
+          <iframe class="chrome__iframe" src="${escapeHtml(entry.url)}" title="Chrome Browser" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        </div>
+      `;
     };
 
-    const navigate = (url) => {
-      const target = !url || url === 'about:newtab' ? 'about:newtab' : url;
+    const navigate = (entry) => {
+      const next =
+        typeof entry === 'string'
+          ? normalizeInput(entry)
+          : entry || { type: 'newtab', url: 'about:newtab' };
       const tab = getActive();
       tab.history = tab.history.slice(0, tab.histIdx + 1);
-      tab.history.push(target);
+      tab.history.push(next);
       tab.histIdx = tab.history.length - 1;
-      tab.title = target === 'about:newtab' ? 'New Tab' : target.replace(/^https?:\/\//, '').slice(0, 22);
+      tab.serpFilter = 'all';
+      if (next.type === 'newtab') tab.title = 'New Tab';
+      else if (next.type === 'search') tab.title = `${next.query} - Google Search`;
+      else tab.title = next.url.replace(/^https?:\/\//, '').slice(0, 28);
       renderView();
+    };
+
+    const handleSearchOrUrl = (raw) => {
+      navigate(normalizeInput(raw));
     };
 
     urlInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
+        e.preventDefault();
         handleSearchOrUrl(urlInput.value);
         urlInput.blur();
       }
@@ -803,163 +1264,634 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         const tab = getActive();
         if (act === 'back' && tab.histIdx > 0) {
           tab.histIdx--;
+          const entry = tab.history[tab.histIdx];
+          tab.title =
+            entry.type === 'newtab'
+              ? 'New Tab'
+              : entry.type === 'search'
+              ? `${entry.query} - Google Search`
+              : entry.url.replace(/^https?:\/\//, '').slice(0, 28);
           renderView();
         } else if (act === 'fwd' && tab.histIdx < tab.history.length - 1) {
           tab.histIdx++;
+          const entry = tab.history[tab.histIdx];
+          tab.title =
+            entry.type === 'newtab'
+              ? 'New Tab'
+              : entry.type === 'search'
+              ? `${entry.query} - Google Search`
+              : entry.url.replace(/^https?:\/\//, '').slice(0, 28);
           renderView();
         } else if (act === 'reload') {
           renderView();
         } else if (act === 'home') {
-          navigate('about:newtab');
+          navigate({ type: 'newtab', url: 'about:newtab' });
         }
-      });
-    });
-
-    body.querySelectorAll('[data-cbm]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const bm = bookmarks[Number(btn.dataset.cbm)];
-        if (bm.internal) openApp(bm.internal);
-        else navigate(bm.url);
       });
     });
 
     renderView();
   }
 
-  /* ---------- Real VS Code (Live github1s.com + Real Local Repo File Viewer) ---------- */
+  /* ---------- Authentic VS Code Dark Modern Workbench ---------- */
   function buildCode(body) {
-    const repoFiles = [
-      { path: 'src/core/stageDirector.js', label: 'stageDirector.js', lang: 'JavaScript' },
-      { path: 'src/sections/hero/avatarHead.js', label: 'avatarHead.js', lang: 'JavaScript' },
-      { path: 'src/sections/workstation/scene/satinDome.js', label: 'satinDome.js', lang: 'JavaScript' },
-      { path: 'src/sections/workstation/scene/imacDesk.js', label: 'imacDesk.js', lang: 'JavaScript' },
-      { path: 'src/sections/workstation/os/blueMacOS.js', label: 'blueMacOS.js', lang: 'JavaScript' },
-      { path: 'index.html', label: 'index.html', lang: 'HTML' },
+    const TREE = [
+      {
+        type: 'dir',
+        name: 'src',
+        path: 'src',
+        children: [
+          {
+            type: 'dir',
+            name: 'core',
+            path: 'src/core',
+            children: [{ type: 'file', name: 'stageDirector.js', path: 'src/core/stageDirector.js', lang: 'JavaScript', ext: 'js' }],
+          },
+          {
+            type: 'dir',
+            name: 'sections',
+            path: 'src/sections',
+            children: [
+              {
+                type: 'dir',
+                name: 'hero',
+                path: 'src/sections/hero',
+                children: [
+                  { type: 'file', name: 'hero.js', path: 'src/sections/hero/hero.js', lang: 'JavaScript', ext: 'js' },
+                  { type: 'file', name: 'flutedBg.js', path: 'src/sections/hero/flutedBg.js', lang: 'JavaScript', ext: 'js' },
+                  { type: 'file', name: 'avatarHead.js', path: 'src/sections/hero/avatarHead.js', lang: 'JavaScript', ext: 'js' },
+                  { type: 'file', name: 'hero.css', path: 'src/sections/hero/hero.css', lang: 'CSS', ext: 'css' },
+                ],
+              },
+              {
+                type: 'dir',
+                name: 'workstation',
+                path: 'src/sections/workstation',
+                children: [
+                  { type: 'file', name: 'workstation.js', path: 'src/sections/workstation/workstation.js', lang: 'JavaScript', ext: 'js' },
+                  {
+                    type: 'dir',
+                    name: 'scene',
+                    path: 'src/sections/workstation/scene',
+                    children: [
+                      { type: 'file', name: 'imacDesk.js', path: 'src/sections/workstation/scene/imacDesk.js', lang: 'JavaScript', ext: 'js' },
+                      { type: 'file', name: 'satinDome.js', path: 'src/sections/workstation/scene/satinDome.js', lang: 'JavaScript', ext: 'js' },
+                    ],
+                  },
+                  {
+                    type: 'dir',
+                    name: 'os',
+                    path: 'src/sections/workstation/os',
+                    children: [
+                      { type: 'file', name: 'blueMacOS.js', path: 'src/sections/workstation/os/blueMacOS.js', lang: 'JavaScript', ext: 'js' },
+                      { type: 'file', name: 'data.js', path: 'src/sections/workstation/os/data.js', lang: 'JavaScript', ext: 'js' },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      { type: 'file', name: 'index.html', path: 'index.html', lang: 'HTML', ext: 'html' },
+      { type: 'file', name: 'README.md', path: 'README.md', lang: 'Markdown', ext: 'md' },
     ];
 
+    const ALL_FILES = [];
+    const flattenTree = (nodes) => {
+      for (const n of nodes) {
+        if (n.type === 'file') ALL_FILES.push(n);
+        else if (n.children) flattenTree(n.children);
+      }
+    };
+    flattenTree(TREE);
+
+    const RECENT_COMMITS = [
+      { hash: 'b9e9033', msg: 'feat(workstation): add authentic Chrome homepage & SVG stack symbols', time: 'recent' },
+      { hash: '0d5ec83', msg: 'style(hero): fluid widescreen clamp scaling & optical centering', time: '30m ago' },
+      { hash: 'b915f20', msg: 'refactor(portfolio): streamline Hero-to-Workstation flow', time: '2h ago' },
+      { hash: '4c010da', msg: 'feat(projects): rebuild 4-stage gravity-well funnel', time: '2h ago' },
+    ];
+
+    const EXTENSIONS = [
+      { name: 'ESLint', pub: 'Microsoft', desc: 'Integrates ESLint JavaScript into VS Code.' },
+      { name: 'Prettier', pub: 'Esben Petersen', desc: 'Code formatter using prettier.' },
+      { name: 'GitLens', pub: 'GitKraken', desc: 'Supercharge Git within VS Code.' },
+      { name: 'Three.js Snippets', pub: 'Community', desc: 'WebGL & Three.js code snippets.' },
+    ];
+
+    const fileBadge = (ext) => {
+      const map = {
+        js: { label: 'JS', cls: 'vsc-fbadge--js' },
+        css: { label: 'CS', cls: 'vsc-fbadge--css' },
+        html: { label: 'HT', cls: 'vsc-fbadge--html' },
+        md: { label: 'MD', cls: 'vsc-fbadge--md' },
+      };
+      const meta = map[ext] || { label: 'TX', cls: 'vsc-fbadge--txt' };
+      return `<span class="vsc-fbadge ${meta.cls}" aria-hidden="true">${meta.label}</span>`;
+    };
+
+    const VSC_ICONS = {
+      files: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`,
+      search: `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>`,
+      git: `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M18 8.5c0 4-3 5-6 5H8.5"/></svg>`,
+      debug: `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+      ext: `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
+      sidebar: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>`,
+      panel: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="14" x2="21" y2="14"/></svg>`,
+    };
+
     const fileCache = new Map();
-    let mode = 'live';
-    let activeFile = 0;
+    const expandedDirs = new Set(['root', 'src', 'src/core', 'src/sections', 'src/sections/hero', 'src/sections/workstation', 'src/sections/workstation/scene', 'src/sections/workstation/os']);
+    let openTabs = ['src/core/stageDirector.js'];
+    let activePath = 'src/core/stageDirector.js';
+    let editorHistory = ['src/core/stageDirector.js'];
+    let editorHistIdx = 0;
+    let activeActivity = 'explorer';
+    let sidebarOpen = true;
+    let panelOpen = false;
+    let searchQuery = '';
+    let cursorLine = 1;
+    let cursorCol = 1;
+    let quickOpenVisible = false;
+
+    const getFileMeta = (path) => ALL_FILES.find((f) => f.path === path) || ALL_FILES[0];
 
     body.innerHTML = `
-      <div class="vsc-wb">
-        <div class="vsc-wb__top">
-          <div class="vsc-wb__modes">
-            <button type="button" class="vsc-wb__mode is-active" data-vmode="live">Live Repo</button>
-            <button type="button" class="vsc-wb__mode" data-vmode="local">Local Files</button>
+      <div class="vsc-wb" data-vsc-wb>
+        <div class="macos__win-titlebar vsc-titlebar">
+          <div class="vsc-titlebar__left">
+            <div class="macos__lights">
+              <button type="button" class="macos__light macos__light--red" data-act="close" aria-label="Close"></button>
+              <button type="button" class="macos__light macos__light--yellow" data-act="min" aria-label="Minimize"></button>
+              <button type="button" class="macos__light macos__light--green" data-act="max" aria-label="Maximize"></button>
+            </div>
+            <div class="vsc-hist-nav">
+              <button type="button" class="vsc-tb-btn" data-vhist="back" aria-label="Go Back">${ICONS.arrowLeft}</button>
+              <button type="button" class="vsc-tb-btn" data-vhist="fwd" aria-label="Go Forward">${ICONS.arrowRight}</button>
+            </div>
           </div>
-          <a class="vsc-wb__repo" href="${LINKS.portfolioRepo}" target="_blank" rel="noopener noreferrer">Open on GitHub &#8599;</a>
+          <button type="button" class="vsc-cmd-pill" data-vsc-quickopen-btn aria-label="Quick Open">
+            <span class="vsc-cmd-pill__ico" aria-hidden="true">${VSC_ICONS.search}</span>
+            <span>Sandhya-RJ-Portfolio</span>
+          </button>
+          <div class="vsc-titlebar__right">
+            <button type="button" class="vsc-tb-btn is-active" data-vsc-toggle="side" title="Toggle Primary Side Bar" aria-label="Toggle Primary Side Bar">${VSC_ICONS.sidebar}</button>
+            <button type="button" class="vsc-tb-btn" data-vsc-toggle="panel" title="Toggle Panel" aria-label="Toggle Panel">${VSC_ICONS.panel}</button>
+          </div>
         </div>
-        <div class="vsc-wb__stage" data-vstage></div>
+
+        <div class="vsc-wb__main">
+          <div class="vsc-wb__activity">
+            <button type="button" class="vsc-wb__act is-active" data-vact="explorer" title="Explorer" aria-label="Explorer">${VSC_ICONS.files}</button>
+            <button type="button" class="vsc-wb__act" data-vact="search" title="Search" aria-label="Search">${VSC_ICONS.search}</button>
+            <button type="button" class="vsc-wb__act" data-vact="scm" title="Source Control" aria-label="Source Control">${VSC_ICONS.git}</button>
+            <button type="button" class="vsc-wb__act" data-vact="debug" title="Run and Debug" aria-label="Run and Debug">${VSC_ICONS.debug}</button>
+            <button type="button" class="vsc-wb__act" data-vact="ext" title="Extensions" aria-label="Extensions">${VSC_ICONS.ext}</button>
+          </div>
+
+          <aside class="vsc-wb__side" data-vside></aside>
+
+          <div class="vsc-wb__right">
+            <div class="vsc-wb__editor-wrap">
+              <div class="vsc-wb__tabs" data-vtabs></div>
+              <div class="vsc-wb__crumb" data-vcrumb></div>
+              <div class="vsc-wb__code" data-vcode-wrap></div>
+            </div>
+            <div class="vsc-panel" data-vpanel hidden>
+              <div class="vsc-panel__tabs">
+                <span class="vsc-panel__tab is-active">TERMINAL</span>
+                <span class="vsc-panel__tab">PROBLEMS <span class="vsc-panel__badge">0</span></span>
+                <span class="vsc-panel__tab">OUTPUT</span>
+              </div>
+              <div class="vsc-panel__body">sandhya@ws01 Sandhya-RJ-Portfolio % git status -sb<br/><span class="vsc-tok-com">## main...origin/main</span></div>
+            </div>
+          </div>
+        </div>
+
         <div class="vsc-wb__status">
           <span class="vsc-wb__st-left">
-            <span>main</span>
-            <span>sandhya-rj/Sandhya-RJ-Portfolio</span>
-            <span>UTF-8</span>
+            <span class="vsc-st-item">&#x2387; main</span>
+            <span class="vsc-st-item">&otimes; 0 &nbsp;&#9888; 0</span>
           </span>
-          <span class="vsc-wb__st-right" data-vlang>github1s</span>
+          <span class="vsc-wb__st-right">
+            <span class="vsc-st-item" data-vcursor>Ln 1, Col 1</span>
+            <span class="vsc-st-item">Spaces: 2</span>
+            <span class="vsc-st-item">UTF-8</span>
+            <span class="vsc-st-item" data-vlang>JavaScript</span>
+          </span>
+        </div>
+
+        <div class="vsc-qo" data-vqo hidden>
+          <div class="vsc-qo__box">
+            <input type="text" class="vsc-qo__input" data-vqo-input placeholder="Search files by name..." spellcheck="false" autocomplete="off" />
+            <div class="vsc-qo__list" data-vqo-list></div>
+          </div>
         </div>
       </div>
     `;
 
-    const stage = body.querySelector('[data-vstage]');
+    const sideEl = body.querySelector('[data-vside]');
+    const tabsEl = body.querySelector('[data-vtabs]');
+    const crumbEl = body.querySelector('[data-vcrumb]');
+    const codeWrap = body.querySelector('[data-vcode-wrap]');
     const langEl = body.querySelector('[data-vlang]');
+    const cursorEl = body.querySelector('[data-vcursor]');
+    const panelEl = body.querySelector('[data-vpanel]');
+    const qoEl = body.querySelector('[data-vqo]');
+    const qoInput = body.querySelector('[data-vqo-input]');
+    const qoList = body.querySelector('[data-vqo-list]');
+    const histBackBtn = body.querySelector('[data-vhist="back"]');
+    const histFwdBtn = body.querySelector('[data-vhist="fwd"]');
 
-    const loadLocalFile = async (idx) => {
-      const f = repoFiles[idx];
-      const codeEl = stage.querySelector('[data-vcode]');
-      if (!codeEl) return;
-      if (fileCache.has(f.path)) {
-        codeEl.innerHTML = highlightCode(fileCache.get(f.path));
-        return;
-      }
-      codeEl.textContent = `Loading ${f.path}...`;
-      try {
-        const res = await fetch(`/${f.path}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const text = await res.text();
-        fileCache.set(f.path, text);
-        if (mode === 'local' && activeFile === idx) {
-          codeEl.innerHTML = highlightCode(text);
-        }
-      } catch (err) {
-        if (mode === 'local' && activeFile === idx) {
-          codeEl.textContent = `Could not load /${f.path} (${err.message}).`;
-        }
-      }
+    isolateInputEvents(qoInput);
+
+    const fetchFile = async (path) => {
+      if (fileCache.has(path)) return fileCache.get(path);
+      const res = await fetch(`/${path}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      fileCache.set(path, text);
+      return text;
     };
 
-    const render = () => {
-      body
-        .querySelectorAll('[data-vmode]')
-        .forEach((b) => b.classList.toggle('is-active', b.dataset.vmode === mode));
-      if (mode === 'live') {
-        langEl.textContent = 'github1s';
-        stage.innerHTML = `
-          <div class="vscode-live">
-            <iframe
-              class="vscode-iframe"
-              src="${LINKS.portfolioVsCode}"
-              title="VS Code — sandhya-rj/Sandhya-RJ-Portfolio"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-              style="background:#1e1e1e;"
-            ></iframe>
+    const preloadAllForSearch = async () => {
+      await Promise.allSettled(ALL_FILES.map((f) => fetchFile(f.path)));
+    };
+
+    const renderExplorerNodes = (nodes, depth = 1) =>
+      nodes
+        .map((node) => {
+          const pad = 10 + depth * 12;
+          if (node.type === 'dir') {
+            const isOpen = expandedDirs.has(node.path);
+            return `
+              <button type="button" class="vsc-tree-dir" data-vdir="${escapeHtml(node.path)}" style="padding-left:${pad}px;">
+                <span class="vsc-chev">${isOpen ? '▾' : '▸'}</span>
+                <span class="vsc-dir-name">${escapeHtml(node.name)}</span>
+              </button>
+              ${isOpen ? renderExplorerNodes(node.children, depth + 1) : ''}
+            `;
+          }
+          const isActive = activePath === node.path;
+          return `
+            <button type="button" class="vsc-tree-file ${isActive ? 'is-active' : ''}" data-vfile="${escapeHtml(node.path)}" style="padding-left:${pad + 12}px;" title="${escapeHtml(node.path)}">
+              ${fileBadge(node.ext)}
+              <span class="vsc-file-name">${escapeHtml(node.name)}</span>
+            </button>
+          `;
+        })
+        .join('');
+
+    const renderSearchResults = (targetEl) => {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) {
+        targetEl.innerHTML = `<div class="vsc-side-hint">Type to search across ${ALL_FILES.length} repository files.</div>`;
+        return;
+      }
+      const matches = [];
+      for (const f of ALL_FILES) {
+        const text = fileCache.get(f.path);
+        if (!text) continue;
+        const lines = text.split('\n');
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].toLowerCase().includes(q)) {
+            matches.push({ file: f, lineNum: i + 1, preview: lines[i].trim().slice(0, 70) });
+            if (matches.length >= 40) break;
+          }
+        }
+        if (matches.length >= 40) break;
+      }
+      if (!matches.length) {
+        targetEl.innerHTML = `<div class="vsc-side-hint">No results found for "${escapeHtml(searchQuery)}".</div>`;
+        return;
+      }
+      targetEl.innerHTML = matches
+        .map(
+          (m) => `
+          <button type="button" class="vsc-search-hit" data-vhit-path="${escapeHtml(m.file.path)}" data-vhit-line="${m.lineNum}">
+            <span class="vsc-search-hit__top">${fileBadge(m.file.ext)} <strong>${escapeHtml(m.file.name)}</strong> <span class="vsc-search-hit__ln">:${m.lineNum}</span></span>
+            <span class="vsc-search-hit__txt">${escapeHtml(m.preview)}</span>
+          </button>
+        `
+        )
+        .join('');
+      targetEl.querySelectorAll('[data-vhit-path]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openFile(btn.dataset.vhitPath, Number(btn.dataset.vhitLine));
+        });
+      });
+    };
+
+    const renderSidebar = () => {
+      sideEl.style.display = sidebarOpen ? 'flex' : 'none';
+      body.querySelectorAll('[data-vact]').forEach((b) => {
+        b.classList.toggle('is-active', sidebarOpen && b.dataset.vact === activeActivity);
+      });
+      body.querySelector('[data-vsc-toggle="side"]')?.classList.toggle('is-active', sidebarOpen);
+      body.querySelector('[data-vsc-toggle="panel"]')?.classList.toggle('is-active', panelOpen);
+      panelEl.hidden = !panelOpen;
+
+      if (!sidebarOpen) return;
+
+      if (activeActivity === 'explorer') {
+        const rootOpen = expandedDirs.has('root');
+        sideEl.innerHTML = `
+          <div class="vsc-wb__side-title">EXPLORER</div>
+          <button type="button" class="vsc-tree-root" data-vdir="root">
+            <span class="vsc-chev">${rootOpen ? '▾' : '▸'}</span>
+            <span>SANDHYA-RJ-PORTFOLIO</span>
+          </button>
+          <div class="vsc-tree-scroll">
+            ${rootOpen ? renderExplorerNodes(TREE, 1) : ''}
+          </div>
+        `;
+        sideEl.querySelectorAll('[data-vdir]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.vdir;
+            if (expandedDirs.has(key)) expandedDirs.delete(key);
+            else expandedDirs.add(key);
+            renderSidebar();
+          });
+        });
+        sideEl.querySelectorAll('[data-vfile]').forEach((btn) => {
+          btn.addEventListener('click', () => openFile(btn.dataset.vfile));
+        });
+        return;
+      }
+
+      if (activeActivity === 'search') {
+        sideEl.innerHTML = `
+          <div class="vsc-wb__side-title">SEARCH</div>
+          <div class="vsc-search-box">
+            <input type="text" class="vsc-search-input" data-vsearch-input value="${escapeHtml(searchQuery)}" placeholder="Search files..." spellcheck="false" autocomplete="off" />
+          </div>
+          <div class="vsc-tree-scroll" data-vsearch-res></div>
+        `;
+        const sInput = sideEl.querySelector('[data-vsearch-input]');
+        const sRes = sideEl.querySelector('[data-vsearch-res]');
+        isolateInputEvents(sInput);
+        renderSearchResults(sRes);
+        preloadAllForSearch().then(() => {
+          if (activeActivity === 'search' && sideEl.contains(sRes)) {
+            renderSearchResults(sRes);
+          }
+        });
+        sInput.addEventListener('input', () => {
+          searchQuery = sInput.value;
+          renderSearchResults(sRes);
+        });
+        return;
+      }
+
+      if (activeActivity === 'scm') {
+        sideEl.innerHTML = `
+          <div class="vsc-wb__side-title">SOURCE CONTROL</div>
+          <div class="vsc-scm-branch">&#x2387; main &middot; clean</div>
+          <div class="vsc-side-sub">RECENT COMMITS</div>
+          <div class="vsc-tree-scroll">
+            ${RECENT_COMMITS.map(
+              (c) => `
+              <div class="vsc-commit">
+                <div class="vsc-commit__msg">${escapeHtml(c.msg)}</div>
+                <div class="vsc-commit__meta"><span>${escapeHtml(c.hash)}</span><span>${escapeHtml(c.time)}</span></div>
+              </div>
+            `
+            ).join('')}
           </div>
         `;
         return;
       }
 
-      const f = repoFiles[activeFile];
-      langEl.textContent = f.lang;
-      stage.innerHTML = `
-        <div class="vsc-wb__main">
-          <div class="vsc-wb__activity" aria-hidden="true">
-            <span class="vsc-wb__act is-active">${ICONS.folder}</span>
-            <span class="vsc-wb__act">${ICONS.code}</span>
-            <span class="vsc-wb__act">${ICONS.layers}</span>
-            <span class="vsc-wb__act">${ICONS.settings}</span>
+      if (activeActivity === 'debug') {
+        sideEl.innerHTML = `
+          <div class="vsc-wb__side-title">RUN AND DEBUG</div>
+          <div class="vsc-side-hint">No active debug sessions.<br/>Serve statically on <code>localhost:4180</code> to preview the portfolio.</div>
+        `;
+        return;
+      }
+
+      if (activeActivity === 'ext') {
+        sideEl.innerHTML = `
+          <div class="vsc-wb__side-title">EXTENSIONS</div>
+          <div class="vsc-tree-scroll">
+            ${EXTENSIONS.map(
+              (ex) => `
+              <div class="vsc-ext-item">
+                <div class="vsc-ext-item__name">${escapeHtml(ex.name)}</div>
+                <div class="vsc-ext-item__desc">${escapeHtml(ex.desc)}</div>
+                <div class="vsc-ext-item__pub">${escapeHtml(ex.pub)}</div>
+              </div>
+            `
+            ).join('')}
           </div>
-          <aside class="vsc-wb__side">
-            <div class="vsc-wb__side-title">EXPLORER</div>
-            <div class="vsc-wb__folder">SANDHYA-RJ-PORTFOLIO</div>
-            ${repoFiles
-              .map(
-                (file, i) =>
-                  `<button type="button" class="vsc-wb__file ${i === activeFile ? 'is-active' : ''}" data-file="${i}" title="${escapeHtml(file.path)}">${escapeHtml(file.label)}</button>`
-              )
-              .join('')}
-          </aside>
-          <div class="vsc-wb__editor-wrap">
-            <div class="vsc-wb__tabs">
-              ${repoFiles
-                .map(
-                  (file, i) =>
-                    `<button type="button" class="vsc-wb__tab ${i === activeFile ? 'is-active' : ''}" data-file="${i}">${escapeHtml(file.label)}</button>`
-                )
-                .join('')}
-            </div>
-            <div class="vsc-wb__crumb">${escapeHtml(f.path)}</div>
-            <pre class="vsc-wb__code"><code data-vcode></code></pre>
-          </div>
-        </div>
-      `;
-      stage.querySelectorAll('[data-file]').forEach((b) => {
-        b.addEventListener('click', () => {
-          activeFile = Number(b.dataset.file);
-          render();
-        });
-      });
-      loadLocalFile(activeFile);
+        `;
+      }
     };
 
-    body.querySelectorAll('[data-vmode]').forEach((b) => {
-      b.addEventListener('click', () => {
-        mode = b.dataset.vmode;
-        render();
+    const renderTabsAndBreadcrumb = () => {
+      if (histBackBtn) histBackBtn.disabled = editorHistIdx <= 0;
+      if (histFwdBtn) histFwdBtn.disabled = editorHistIdx >= editorHistory.length - 1;
+
+      tabsEl.innerHTML = openTabs
+        .map((path) => {
+          const f = getFileMeta(path);
+          return `
+            <div class="vsc-wb__tab ${path === activePath ? 'is-active' : ''}" data-vtab="${escapeHtml(path)}" role="tab" aria-selected="${path === activePath}">
+              ${fileBadge(f.ext)}
+              <span class="vsc-tab-label">${escapeHtml(f.name)}</span>
+              <button type="button" class="vsc-tab-close" data-vtab-close="${escapeHtml(path)}" aria-label="Close ${escapeHtml(f.name)}">&times;</button>
+            </div>
+          `;
+        })
+        .join('');
+
+      tabsEl.querySelectorAll('[data-vtab]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('[data-vtab-close]')) return;
+          openFile(el.dataset.vtab);
+        });
+      });
+
+      tabsEl.querySelectorAll('[data-vtab-close]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const target = btn.dataset.vtabClose;
+          const idx = openTabs.indexOf(target);
+          openTabs = openTabs.filter((p) => p !== target);
+          if (activePath === target) {
+            activePath = openTabs[Math.min(idx, openTabs.length - 1)] || null;
+          }
+          renderTabsAndBreadcrumb();
+          renderSidebar();
+          renderActiveCode();
+        });
+      });
+
+      if (!activePath) {
+        crumbEl.innerHTML = '';
+        langEl.textContent = 'Plain Text';
+        return;
+      }
+      const f = getFileMeta(activePath);
+      langEl.textContent = f.lang;
+      const parts = f.path.split('/');
+      crumbEl.innerHTML = parts
+        .map((seg, i) => `<span class="vsc-crumb-seg">${escapeHtml(seg)}</span>${i < parts.length - 1 ? '<span class="vsc-crumb-sep">›</span>' : ''}`)
+        .join('');
+    };
+
+    const renderActiveCode = async (scrollToLine = null) => {
+      if (!activePath) {
+        codeWrap.innerHTML = `<div class="vsc-empty"><span>VS Code</span><p>Select a file from the Explorer or press Search to open code.</p></div>`;
+        return;
+      }
+      const f = getFileMeta(activePath);
+      const reqPath = f.path;
+      const draw = (text) => {
+        if (activePath !== reqPath) return;
+        codeWrap.innerHTML = `<div class="vsc-lines">${renderCodeLinesHtml(text, f.lang)}</div>`;
+        codeWrap.querySelectorAll('.vsc-line').forEach((lineEl) => {
+          lineEl.addEventListener('click', () => {
+            cursorLine = Number(lineEl.dataset.line) || 1;
+            cursorCol = 1;
+            cursorEl.textContent = `Ln ${cursorLine}, Col ${cursorCol}`;
+            codeWrap.querySelectorAll('.vsc-line.is-current').forEach((x) => x.classList.remove('is-current'));
+            lineEl.classList.add('is-current');
+          });
+        });
+        if (scrollToLine) {
+          const targetLine = codeWrap.querySelector(`[data-line="${scrollToLine}"]`);
+          if (targetLine) {
+            targetLine.classList.add('is-current');
+            targetLine.scrollIntoView({ block: 'center' });
+            cursorLine = scrollToLine;
+            cursorEl.textContent = `Ln ${cursorLine}, Col 1`;
+          }
+        }
+      };
+
+      if (fileCache.has(reqPath)) {
+        draw(fileCache.get(reqPath));
+        return;
+      }
+      codeWrap.innerHTML = `<div class="vsc-loading">Loading ${escapeHtml(reqPath)}&hellip;</div>`;
+      try {
+        const text = await fetchFile(reqPath);
+        draw(text);
+      } catch (err) {
+        if (activePath === reqPath) {
+          codeWrap.innerHTML = `<div class="vsc-loading">Could not load /${escapeHtml(reqPath)} (${escapeHtml(err.message)}).</div>`;
+        }
+      }
+    };
+
+    const openFile = (path, scrollToLine = null, pushHist = true) => {
+      if (!openTabs.includes(path)) openTabs.push(path);
+      activePath = path;
+      cursorLine = scrollToLine || 1;
+      cursorCol = 1;
+      cursorEl.textContent = `Ln ${cursorLine}, Col ${cursorCol}`;
+      if (pushHist && editorHistory[editorHistIdx] !== path) {
+        editorHistory = editorHistory.slice(0, editorHistIdx + 1);
+        editorHistory.push(path);
+        editorHistIdx = editorHistory.length - 1;
+      }
+      renderTabsAndBreadcrumb();
+      renderSidebar();
+      renderActiveCode(scrollToLine);
+    };
+
+    const renderQuickOpen = (filter = '') => {
+      const q = filter.trim().toLowerCase();
+      const items = ALL_FILES.filter((f) => !q || f.name.toLowerCase().includes(q) || f.path.toLowerCase().includes(q));
+      qoList.innerHTML = items
+        .map(
+          (f) => `
+          <button type="button" class="vsc-qo__item" data-vqo-open="${escapeHtml(f.path)}">
+            ${fileBadge(f.ext)}
+            <span class="vsc-qo__name">${escapeHtml(f.name)}</span>
+            <span class="vsc-qo__path">${escapeHtml(f.path)}</span>
+          </button>
+        `
+        )
+        .join('');
+      qoList.querySelectorAll('[data-vqo-open]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          quickOpenVisible = false;
+          qoEl.hidden = true;
+          openFile(btn.dataset.vqoOpen);
+        });
+      });
+    };
+
+    body.querySelectorAll('[data-vact]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.vact;
+        if (activeActivity === next && sidebarOpen) sidebarOpen = false;
+        else {
+          activeActivity = next;
+          sidebarOpen = true;
+        }
+        renderSidebar();
       });
     });
 
-    render();
+    body.querySelector('[data-vsc-toggle="side"]').addEventListener('click', () => {
+      sidebarOpen = !sidebarOpen;
+      renderSidebar();
+    });
+
+    body.querySelector('[data-vsc-toggle="panel"]').addEventListener('click', () => {
+      panelOpen = !panelOpen;
+      renderSidebar();
+    });
+
+    body.querySelector('[data-vsc-quickopen-btn]').addEventListener('click', () => {
+      quickOpenVisible = !quickOpenVisible;
+      qoEl.hidden = !quickOpenVisible;
+      if (quickOpenVisible) {
+        qoInput.value = '';
+        renderQuickOpen('');
+        setTimeout(() => qoInput.focus(), 10);
+      }
+    });
+
+    qoEl.addEventListener('click', (e) => {
+      if (e.target === qoEl) {
+        quickOpenVisible = false;
+        qoEl.hidden = true;
+      }
+    });
+
+    qoInput.addEventListener('input', () => renderQuickOpen(qoInput.value));
+    qoInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        quickOpenVisible = false;
+        qoEl.hidden = true;
+      } else if (e.key === 'Enter') {
+        const first = qoList.querySelector('[data-vqo-open]');
+        if (first) first.click();
+      }
+    });
+
+    histBackBtn.addEventListener('click', () => {
+      if (editorHistIdx > 0) {
+        editorHistIdx--;
+        openFile(editorHistory[editorHistIdx], null, false);
+      }
+    });
+
+    histFwdBtn.addEventListener('click', () => {
+      if (editorHistIdx < editorHistory.length - 1) {
+        editorHistIdx++;
+        openFile(editorHistory[editorHistIdx], null, false);
+      }
+    });
+
+    renderSidebar();
+    renderTabsAndBreadcrumb();
+    renderActiveCode();
   }
 
   /* ---------- Real Spotify (Official Embed + Graceful Offline Fallback) ---------- */
@@ -1431,7 +2363,10 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     win.style.height = `${spec.h}px`;
     win.style.left = `${spec.x}px`;
     win.style.top = `${spec.y}px`;
-    win.innerHTML = `
+    win.innerHTML =
+      id === 'code'
+        ? `<div class="macos__win-body macos__win-body--frameless" data-body></div>`
+        : `
       <div class="macos__win-titlebar">
         <div class="macos__lights">
           <button type="button" class="macos__light macos__light--red" data-act="close" aria-label="Close"></button>
