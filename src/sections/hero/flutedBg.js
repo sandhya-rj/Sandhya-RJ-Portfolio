@@ -46,20 +46,17 @@ const FRAGMENT_SHADER = /* glsl */ `
     float d = distance(uv * asp, uMouse * asp);
     float spot = smoothstep(0.54, 0.0, d);
 
-    // --- Studio Ice (uTheme = 0.0): High-contrast luminous white bands & crisp ice-blue ribs ---
-    float fIce = clamp(pow(f, 1.18) + spot * 0.42, 0.0, 1.0);
-    // Gentle architectural bright zones near left/right edges so sharp dark ink reads effortlessly
-    float edgeBright = smoothstep(0.42, 0.06, uv.x) * 0.16 + smoothstep(0.58, 0.94, uv.x) * 0.14;
-    fIce = clamp(fIce + edgeBright, 0.0, 1.0);
+    // --- Studio Ice (uTheme = 0.0): Balanced ice-blue & cerulean ribs with restrained pearl highlights ---
+    float fIce = clamp(pow(f, 1.55) + spot * 0.28, 0.0, 1.0);
 
-    vec3 ice0 = vec3(0.325, 0.576, 0.855); // #5393DA crisp architectural ice-blue rib shadow
-    vec3 ice1 = vec3(0.580, 0.773, 0.961); // #94C5F5 luminous sky-ice rib midtone
-    vec3 ice2 = vec3(0.867, 0.933, 0.996); // #DDEEFE crystalline frost band
-    vec3 ice3 = vec3(1.000, 1.000, 1.000); // #FFFFFF pure pearl-white specular light band
+    vec3 ice0 = vec3(0.361, 0.600, 0.863); // #5C99DC crisp ice-blue rib trough
+    vec3 ice1 = vec3(0.482, 0.714, 0.933); // #7BB6EE cerulean vertical glass midtone
+    vec3 ice2 = vec3(0.659, 0.831, 0.980); // #A8D4FA airy glacial-ice band
+    vec3 ice3 = vec3(0.847, 0.914, 0.965); // #D8E9F6 silky pearl highlight (never blown-out #FFFFFF)
 
-    vec3 colIce = mix(ice0, ice1, smoothstep(0.06, 0.34, fIce));
-    colIce = mix(colIce, ice2, smoothstep(0.30, 0.58, fIce));
-    colIce = mix(colIce, ice3, smoothstep(0.52, 0.78, fIce));
+    vec3 colIce = mix(ice0, ice1, smoothstep(0.04, 0.36, fIce));
+    colIce = mix(colIce, ice2, smoothstep(0.32, 0.68, fIce));
+    colIce = mix(colIce, ice3, smoothstep(0.64, 0.98, fIce));
 
     // --- Arctic Night (uTheme = 1.0) ---
     float fNight = pow(f, 1.75) + spot * 0.46;
@@ -97,11 +94,19 @@ const FRAGMENT_SHADER = /* glsl */ `
     );
 
     // Crisp vertical rib specular crest + architectural flute valley contrast
-    float crest = pow(max(0.0, 1.0 - abs(lens) * 2.45), 9.0);
-    float valley = smoothstep(0.38, 0.50, abs(lens));
+    float crest = pow(max(0.0, 1.0 - abs(lens) * 2.35), 10.0);
+    float valley = smoothstep(0.36, 0.50, abs(lens));
 
-    col += mix(vec3(1.00, 1.00, 1.00), vec3(0.78, 0.92, 1.0), uTheme) * crest * mix(0.32, 0.20, uTheme);
-    col *= 1.0 - valley * mix(0.15, 0.30, uTheme);
+    col += mix(vec3(0.90, 0.95, 1.00), vec3(0.78, 0.92, 1.00), uTheme) * crest * mix(0.14, 0.18, uTheme);
+    col *= 1.0 - valley * mix(0.19, 0.30, uTheme);
+
+    // Soft highlight rolloff in Studio Ice (~0.84-0.90 peak, never solid 1.0 whitewash)
+    float iceRoll = 1.0 - uTheme;
+    vec3 knee = vec3(0.76);
+    vec3 over = max(col - knee, vec3(0.0));
+    vec3 iceSoft = min(col, knee) + over / (1.0 + over * 2.8);
+    iceSoft = min(iceSoft, vec3(0.88, 0.915, 0.96));
+    col = mix(col, iceSoft, iceRoll);
 
     // Subtle film-grain anti-banding dither
     col += (hash(gl_FragCoord.xy * 1.3) - 0.5) * 0.012;

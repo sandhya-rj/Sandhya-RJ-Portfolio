@@ -4,6 +4,9 @@ import { createSystemsMesh } from './systemsMesh.js';
 
 const AUTO_DIVE_MS = 3600;
 const ACT_3_THRESHOLD = 0.90;
+const RESUME_PDF_URL = null;
+const RESUME_TOAST_MESSAGE = 'Resume PDF uploading soon — explore builds inside Workstation';
+const RESUME_TOAST_MS = 3500;
 
 function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -53,6 +56,9 @@ export function initHero(
   const headHit = heroEl.querySelector('#hero-head-hit');
   const thoughtEl = heroEl.querySelector('.hero__thought');
   const themeBtn = heroEl.querySelector('.hero__theme-btn');
+  const brandLink = heroEl.querySelector('#hud-brand-link');
+  const scrollCueBtn = heroEl.querySelector('#hud-scroll-cue');
+  const toastEl = heroEl.querySelector('#hud-toast');
   const clockEl = heroEl.querySelector('#hud-clock');
   const contactBtn = heroEl.querySelector('#hud-contact-btn');
   const workstationBtn = heroEl.querySelector('#hero-workstation-btn');
@@ -69,7 +75,20 @@ export function initHero(
   let systemsProgress = 0;
   let autoDiveRaf = 0;
   let thoughtTimer = 0;
+  let toastTimer = 0;
   let clockTimer = 0;
+
+  const showToast = (message) => {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.setAttribute('aria-hidden', 'false');
+    toastEl.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toastEl.classList.remove('is-visible');
+      toastEl.setAttribute('aria-hidden', 'true');
+    }, RESUME_TOAST_MS);
+  };
 
   const updateClock = () => {
     if (clockEl) clockEl.textContent = formatIstClock();
@@ -109,9 +128,7 @@ export function initHero(
   function syncNavHighlight() {
     navItems.forEach((btn) => {
       const target = btn.dataset.nav;
-      const active =
-        (target === 'home' && currentAct === 1) ||
-        (target === 'systems' && (currentAct === 2 || currentAct === 3));
+      const active = target === 'projects' && (currentAct === 2 || currentAct === 3);
       btn.classList.toggle('is-active', active);
     });
   }
@@ -332,30 +349,43 @@ export function initHero(
   bindPrismReflection(contactBtn, { subtle: true });
   navItems.forEach((btn) => bindPrismReflection(btn, { subtle: true }));
 
-  // Top-left nav pill actions
+  // Top-left standalone brand mark returns to Act 1 Hero
+  brandLink?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    returnHome();
+  });
+
+  // Bottom-center scroll cue launches Act 2 Projects funnel
+  scrollCueBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startSystemsDive({ autoPlay: true });
+  });
+
+  // Top-center nav pill actions (Projects · Workstation · Resume)
   navItems.forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const action = btn.dataset.nav;
-      if (action === 'home') {
-        returnHome();
-      } else if (action === 'systems') {
+      if (action === 'projects') {
         startSystemsDive({ autoPlay: true });
       } else if (action === 'workstation') {
         stopAutoDive();
         onEnterWorkstation?.();
-      } else if (action === 'about') {
-        stopAutoDive();
-        onOpenAbout?.();
+      } else if (action === 'resume') {
+        if (RESUME_PDF_URL) {
+          window.open(RESUME_PDF_URL, '_blank', 'noopener,noreferrer');
+        } else {
+          showToast(RESUME_TOAST_MESSAGE);
+        }
       }
     });
   });
 
-  // Top-right Contact Me pill
+  // Top-right Contact Me pill is a real Gmail compose link — stop dive without intercepting navigation
   contactBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     stopAutoDive();
-    onOpenContact?.();
   });
 
   // Act 1 Right Anchor CTA
@@ -487,6 +517,7 @@ export function initHero(
     dispose() {
       stopAutoDive();
       clearTimeout(thoughtTimer);
+      clearTimeout(toastTimer);
       clearInterval(clockTimer);
       fluted.dispose();
       avatar.dispose();

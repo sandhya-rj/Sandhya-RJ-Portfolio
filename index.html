@@ -65,30 +65,40 @@
 
     <!-- Layer 1: Persistent HUD Chrome + Act 1 Content + Act 3 Portal Controls -->
     <div class="hero__chrome" id="hero-chrome-layer">
-      <!-- Persistent Top HUD Bar (Frosted Ice-Blue Glass in Act 1, Obsidian Glass in Acts 2-3) -->
+      <!-- Persistent Top HUD Bar (3-zone: Brand Mark | Slim Center Pill | Status & Gmail Cluster) -->
       <header class="hud-topbar" aria-label="Primary navigation">
+        <a href="#hero-stage" class="hud-brand" id="hud-brand-link" aria-label="Sandhya RJ — Return to top">SANDHYA RJ&deg;</a>
+
         <nav class="hud-pill hud-nav" aria-label="Sections">
-          <button type="button" class="hud-nav__item prism-trigger is-active" data-nav="home">Home</button>
-          <button type="button" class="hud-nav__item prism-trigger" data-nav="systems">Systems</button>
+          <button type="button" class="hud-nav__item prism-trigger" data-nav="projects">Projects</button>
           <button type="button" class="hud-nav__item prism-trigger" data-nav="workstation">Workstation</button>
-          <button type="button" class="hud-nav__item prism-trigger" data-nav="about">About</button>
+          <button type="button" class="hud-nav__item prism-trigger" data-nav="resume">Resume</button>
         </nav>
 
         <div class="hud-cluster">
-          <div class="hud-pill hud-clock" id="hud-clock" aria-live="off">Tue 22 Dec, 10:04</div>
+          <div class="hud-pill hud-clock" id="hud-clock" aria-live="off">Tue 22 Dec, 11:18</div>
           <div class="hud-pill hud-status" aria-label="Availability status">
             <span class="hud-status__dot" aria-hidden="true"></span>
             <span class="hud-status__text">Available for Work</span>
           </div>
-          <button type="button" class="hud-pill hud-contact prism-trigger" id="hud-contact-btn">
+          <a
+            href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=sandhyarj777@gmail.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hud-pill hud-contact prism-trigger"
+            id="hud-contact-btn"
+          >
             <span>Contact Me</span>
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
               <path d="M3.5 7l8.5 6 8.5-6"></path>
             </svg>
-          </button>
+          </a>
         </div>
       </header>
+
+      <!-- Minimal frosted Ice-Blue toast for Resume while PDF is pending -->
+      <div class="hud-toast" id="hud-toast" role="status" aria-live="polite" aria-hidden="true"></div>
 
       <!-- Shared head interactive target & Act 1 thought pill -->
       <button
@@ -99,17 +109,23 @@
       ></button>
       <div class="hero__thought" role="status" aria-live="polite"></div>
 
-      <!-- Act 1 Left Editorial Personal Brand -->
+      <!-- Act 1 Left Editorial AI Systems Identity -->
       <div class="hero__left-col">
+        <div class="hero__role">AI SYSTEMS ENGINEER</div>
         <h1 class="hero__name">
-          <span class="hero__mask"><span class="hero__mask-line hero__mask-line--1">Sandhya RJ</span></span>
+          <span class="hero__mask"><span class="hero__mask-line hero__mask-line--1">The systems layer</span></span>
+          <span class="hero__mask"><span class="hero__mask-line hero__mask-line--2">beneath AI.</span></span>
         </h1>
-        <div class="hero__role">AI Systems Engineer</div>
-        <p class="hero__thesis">I build the systems layer beneath AI. Runtimes, execution boundaries, and deterministic reliability where models meet real software.</p>
+        <p class="hero__thesis">Runtimes, execution boundaries, and deterministic reliability where models meet real software.</p>
       </div>
 
       <!-- Act 1 Right Anchor Control -->
       <div class="hero__right-col">
+        <div class="hero__meta" aria-label="Focus and location">
+          <div>VERIFICATION &middot; RUNTIMES</div>
+          <div>LOCAL-FIRST SOFTWARE</div>
+          <div>COIMBATORE, IN</div>
+        </div>
         <button type="button" class="hero__prism-cta prism-trigger" id="hero-workstation-btn">
           <span class="hero__prism-cta__label">Open Workstation</span>
         </button>
@@ -148,10 +164,14 @@
           <span class="hud-copyright">Copyright &copy; 2026 by Sandhya RJ</span>
         </div>
 
+        <button type="button" class="hud-scroll-cue" id="hud-scroll-cue" aria-label="Scroll to explore projects">
+          SCROLL TO EXPLORE
+        </button>
+
         <nav class="hud-social" aria-label="External links">
           <a href="https://github.com/sandhya-rj" target="_blank" rel="noopener noreferrer" class="hud-social__link">GitHub</a>
           <a href="https://www.linkedin.com/in/sandhya-rj/" target="_blank" rel="noopener noreferrer" class="hud-social__link">LinkedIn</a>
-          <a href="mailto:sandhyarj777@gmail.com" class="hud-social__link">Email</a>
+          <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=sandhyarj777@gmail.com" target="_blank" rel="noopener noreferrer" class="hud-social__link">Email</a>
         </nav>
       </footer>
     </div>
