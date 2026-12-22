@@ -152,7 +152,6 @@ export function initStageDirector() {
     isTransitioning = true;
     pendingAction = action;
     stageState = 'pullback';
-    hero.stopAutoDive();
     hero.triggerPullbackBeat();
 
     if (reducedMotion) {
@@ -243,14 +242,8 @@ export function initStageDirector() {
   // Instantiate both scenes cleanly
   hero = initHero(heroStage, {
     onEnterWorkstation: () => enterWorkstation(null),
-    onOpenAbout: () => enterWorkstation({ type: 'app', appId: 'about' }),
-    onOpenContact: () =>
-      enterWorkstation({
-        type: 'app',
-        appId: 'messages',
-        focusSelector: '.msg-input, .macos__win[data-win="messages"] input, .macos__win[data-win="messages"] textarea',
-      }),
-    onSelectProject: (projectId) => enterWorkstation({ type: 'project', projectId }),
+    onOpenProjects: () => enterWorkstation({ type: 'app', appId: 'projects' }),
+    onReturnHome: () => returnToHero(),
   });
 
   workstation = createWorkstation(wsStage, {
@@ -265,7 +258,7 @@ export function initStageDirector() {
   workstation.pause();
   resetHeroFullScreen();
 
-  // --- Deliberate Gesture Triggers (scrubbable Act 2 funnel + interruptible auto-play) ---
+  // --- Clean 2-Stage Gesture Triggers (Hero <-> Workstation) ---
   window.addEventListener(
     'wheel',
     (e) => {
@@ -273,21 +266,10 @@ export function initStageDirector() {
       const now = performance.now();
       if (isTransitioning || now < wheelLockUntil) return;
 
-      if (stageState === 'hero') {
-        const act = hero.getAct();
-        if (act === 1) {
-          if (e.deltaY > 24) {
-            hero.startSystemsDive({ autoPlay: false });
-            hero.scrubSystems(Math.max(0.05, Math.min(0.14, e.deltaY * 0.0011)));
-          }
-          return;
-        }
-        if (act === 2 || act === 3) {
-          const deltaNorm = e.deltaY * 0.00095;
-          if (Math.abs(deltaNorm) < 0.0015) return;
-          hero.scrubSystems(deltaNorm);
-          return;
-        }
+      if (stageState === 'hero' && e.deltaY > 24) {
+        wheelLockUntil = now + 1500;
+        enterWorkstation(null);
+        return;
       }
 
       if (
@@ -322,15 +304,8 @@ export function initStageDirector() {
       const delta = touchStartY - endY;
       touchStartY = null;
 
-      if (stageState === 'hero') {
-        const act = hero.getAct();
-        if (act === 1 && delta > 48) {
-          hero.startSystemsDive({ autoPlay: true });
-        } else if (act === 3 && delta < -52) {
-          hero.returnHome();
-        } else if (act === 2 && Math.abs(delta) > 36) {
-          hero.scrubSystems(delta * 0.003);
-        }
+      if (stageState === 'hero' && delta > 48) {
+        enterWorkstation(null);
       } else if (
         stageState === 'workstation' &&
         workstation.getViewState() === 'idle' &&
@@ -348,21 +323,8 @@ export function initStageDirector() {
     const active = document.activeElement;
     if (active && active.matches?.('input, textarea, select, [contenteditable]')) return;
 
-    if (stageState === 'hero') {
-      const act = hero.getAct();
-      if (e.key === 'Escape' && (act === 2 || act === 3)) {
-        hero.returnHome();
-        return;
-      }
-      if (e.key === 'ArrowDown' && act === 1) {
-        hero.startSystemsDive({ autoPlay: true });
-        return;
-      }
-      if (e.key === 'Enter' && act === 3) {
-        const tag = active?.tagName;
-        if (tag === 'BUTTON' || tag === 'A') return;
-        enterWorkstation(null);
-      }
+    if (stageState === 'hero' && e.key === 'ArrowDown') {
+      enterWorkstation(null);
     }
   });
 
@@ -384,8 +346,6 @@ export function initStageDirector() {
   window.__STAGE_TEST__ = {
     getState: () => ({
       stage: stageState,
-      act: hero.getAct(),
-      systemsProgress: hero.getSystemsProgress(),
       isTransitioning,
       workstationView: workstation.getViewState(),
       mobileOS: workstation.isMobileOSActive(),

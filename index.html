@@ -42,34 +42,18 @@
     </div>
   </section>
 
-  <!-- Unified Opening Experience (Act 1 Hero, Act 2 Systems Funnel, Act 3 Portal Finale) -->
-  <section class="hero is-entered" id="hero-stage" data-act="1" aria-label="Sandhya RJ Portfolio">
-    <!-- Layer 0: Act 1 Original Fluted Ice Glass + Act 2/3 Arctic Ice-Blue Wireframe Funnel + Shared Living Head -->
+  <!-- Hero Stage -->
+  <section class="hero is-entered" id="hero-stage" aria-label="Sandhya RJ Portfolio">
+    <!-- Layer 0: Fluted Ice Glass + Living 2.5D/3D Head -->
     <div class="hero__visual" id="hero-visual-layer">
       <canvas class="hero__fluted" aria-hidden="true"></canvas>
       <div class="hero__scrim hero__scrim--left" aria-hidden="true"></div>
       <div class="hero__scrim hero__scrim--right" aria-hidden="true"></div>
-
-      <!-- Act 2 / Act 3 3D Wireframe Funnel Layer -->
-      <div class="systems-layer" id="systems-layer" aria-hidden="true">
-        <canvas class="systems-layer__canvas" id="systems-canvas"></canvas>
-        <div class="systems-layer__vignette" id="systems-vignette" aria-hidden="true"></div>
-        <div class="systems-layer__chips" id="systems-cards" role="region" aria-label="Flagship projects"></div>
-        <div class="systems-progress" id="systems-progress" aria-hidden="true">
-          <span class="systems-progress__stage" id="systems-progress-stage">01</span>
-          <span class="systems-progress__track"><span class="systems-progress__fill" id="systems-progress-fill"></span></span>
-          <span class="systems-progress__label">SCROLL TO DIVE</span>
-          <button type="button" class="systems-progress__jump" id="systems-jump-finale">Play Dive &rarr;</button>
-        </div>
-        <div class="portal-aura" id="portal-aura" aria-hidden="true"></div>
-      </div>
-
       <div class="hero__aura" aria-hidden="true"></div>
-      <!-- Single shared living 2.5D/3D head canvas (reused in Act 1 Hero and Act 3 Portal Finale) -->
       <canvas class="hero__avatar" aria-hidden="true"></canvas>
     </div>
 
-    <!-- Layer 1: Persistent HUD Chrome + Act 1 Content + Act 3 Portal Controls -->
+    <!-- Layer 1: Persistent HUD Chrome + Hero Content -->
     <div class="hero__chrome" id="hero-chrome-layer">
       <!-- Persistent Top HUD Bar (3-zone: Brand Mark | Slim Center Pill | Status & Gmail Cluster) -->
       <header class="hud-topbar" aria-label="Primary navigation">
@@ -125,24 +109,11 @@
         <p class="hero__thesis">Models are probabilistic. The software around them cannot be. I engineer backend infrastructure, execution runtimes, and native tools for production environments.</p>
       </div>
 
-      <!-- Act 1 Right Anchor Control -->
+      <!-- Right Anchor Control -->
       <div class="hero__right-col">
         <button type="button" class="hero__prism-cta prism-trigger" id="hero-workstation-btn">
           <span class="hero__prism-cta__label">Open Workstation</span>
         </button>
-      </div>
-
-      <!-- Act 3 Portal Finale Overlay (centered with shared living head) -->
-      <div class="portal-ui" id="portal-ui" aria-hidden="true">
-        <button type="button" class="portal-bubble" id="portal-bubble" aria-label="Click to open workstation">
-          click to open
-        </button>
-        <button type="button" class="portal-hit" id="portal-head-hit" aria-label="Open workstation"></button>
-        <button type="button" class="portal-cta" id="portal-open-btn">
-          <span>Open Workstation</span>
-          <span class="portal-cta__arrow" aria-hidden="true">&rarr;</span>
-        </button>
-        <div class="portal-replay" aria-hidden="true">&uarr; Scroll up to replay</div>
       </div>
 
       <!-- Persistent Bottom Bar -->

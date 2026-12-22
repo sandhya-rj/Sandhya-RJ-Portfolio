@@ -85,11 +85,6 @@ html[data-theme="night"] .hero {
   transition: opacity 420ms var(--ease-out);
 }
 
-.hero[data-act="2"] .hero__fluted,
-.hero[data-act="3"] .hero__fluted {
-  opacity: 0;
-}
-
 /* No heavy scrim cover — let the original crisp vertical fluted glass show edge-to-edge */
 .hero__scrim {
   position: absolute;
@@ -103,7 +98,7 @@ html[data-theme="night"] .hero {
   display: none;
 }
 
-/* Subtle ambient aura behind centered head (Act 1) */
+/* Subtle ambient aura behind centered head */
 .hero__aura {
   position: absolute;
   z-index: 2;
@@ -123,396 +118,7 @@ html[data-theme="night"] .hero {
   transition: opacity 420ms var(--ease-out), background var(--theme-transition);
 }
 
-.hero[data-act="2"] .hero__aura,
-.hero[data-act="3"] .hero__aura {
-  opacity: 0;
-}
-
-/* =======================================================================
-   Act 2 & Act 3: 3D Hyperbolic Wireframe Gravity-Well Funnel Layer
-   Default: Bright Arctic Ice-Blue Studio Aesthetic
-   ======================================================================= */
-.systems-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: radial-gradient(
-    ellipse 78% 72% at 50% 54%,
-    #6baeeb 0%,
-    #a9d2fa 32%,
-    #d6eaff 66%,
-    #eef6ff 100%
-  );
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), background 420ms var(--ease-out);
-  overflow: hidden;
-}
-
-html[data-theme="night"] .systems-layer {
-  background: radial-gradient(
-    ellipse 82% 76% at 50% 52%,
-    #0e284d 0%,
-    #091b36 48%,
-    #061326 100%
-  );
-}
-
-.hero[data-act="2"] .systems-layer,
-.hero[data-act="3"] .systems-layer {
-  opacity: 1;
-}
-
-.hero[data-act="2"] .systems-layer {
-  pointer-events: auto;
-}
-
-.systems-layer__canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
-}
-
-.hero[data-act="2"] .systems-layer__canvas {
-  pointer-events: auto;
-}
-
-.systems-layer__vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  transition: opacity 180ms linear;
-  background:
-    radial-gradient(ellipse 60% 54% at 50% 54%, rgba(238, 246, 255, 0) 24%, rgba(214, 234, 255, 0.24) 56%, rgba(238, 246, 255, 0.72) 86%, rgba(238, 246, 255, 0.92) 100%),
-    linear-gradient(to bottom, rgba(238, 246, 255, 0.78) 0%, transparent 14%, transparent 86%, rgba(238, 246, 255, 0.78) 100%);
-}
-
-html[data-theme="night"] .systems-layer__vignette {
-  background:
-    radial-gradient(ellipse 56% 52% at 50% 54%, rgba(6, 19, 38, 0) 18%, rgba(6, 19, 38, 0.36) 46%, rgba(6, 19, 38, 0.78) 76%, #061326 94%),
-    linear-gradient(to bottom, #061326 0%, transparent 16%, transparent 84%, #061326 100%),
-    linear-gradient(to right, #061326 0%, transparent 12%, transparent 88%, #061326 100%);
-}
-
-/* Stage 1 sleek compact horizontal frosted glass project chips */
-.systems-layer__chips {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  perspective: 78vw;
-  perspective-origin: 50% 56%;
-  transform-style: preserve-3d;
-}
-
-.sys-chip {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 11px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.96);
-  box-shadow:
-    0 12px 32px rgba(18, 66, 128, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  color: #0b1c33;
-  text-align: left;
-  cursor: pointer;
-  pointer-events: auto;
-  transform-style: preserve-3d;
-  will-change: transform, opacity;
-  transition:
-    border-color 200ms var(--ease-out),
-    box-shadow 220ms var(--ease-out),
-    background-color 200ms var(--ease-out),
-    color var(--theme-transition);
-}
-
-.sys-chip:hover,
-.sys-chip:focus-visible {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: rgba(255, 255, 255, 1);
-  box-shadow:
-    0 16px 38px rgba(18, 66, 128, 0.22),
-    0 0 0 1px rgba(107, 174, 235, 0.35),
-    inset 0 1px 0 #ffffff;
-  z-index: 40 !important;
-}
-
-html[data-theme="night"] .sys-chip {
-  background: rgba(12, 26, 48, 0.78);
-  border-color: rgba(176, 224, 255, 0.24);
-  box-shadow:
-    0 16px 36px rgba(0, 6, 18, 0.72),
-    inset 0 1px 1px rgba(255, 255, 255, 0.12);
-  color: #f0f7ff;
-}
-
-html[data-theme="night"] .sys-chip:hover,
-html[data-theme="night"] .sys-chip:focus-visible {
-  background: rgba(18, 38, 68, 0.92);
-  border-color: rgba(186, 230, 255, 0.56);
-  box-shadow:
-    0 18px 42px rgba(0, 6, 18, 0.85),
-    0 0 20px rgba(120, 204, 255, 0.22);
-}
-
-.sys-chip__icon {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  padding: 4px;
-  box-shadow: 0 3px 10px rgba(13, 52, 104, 0.14);
-}
-
-.sys-chip__icon--light {
-  background: #ffffff;
-  border: 1px solid rgba(18, 66, 128, 0.08);
-}
-
-.sys-chip__icon--dark {
-  background: #000000;
-}
-
-.sys-chip__icon img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-
-.sys-chip__meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  min-width: 0;
-  padding-right: 2px;
-}
-
-.sys-chip__title {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: #0b1c33;
-  line-height: 1.18;
-  white-space: nowrap;
-}
-
-.sys-chip__desc {
-  font-family: var(--font-sans);
-  font-size: 10.5px;
-  font-weight: 500;
-  color: #1f4b7a;
-  line-height: 1.22;
-  white-space: nowrap;
-}
-
-html[data-theme="night"] .sys-chip__title {
-  color: #f4f9ff;
-}
-
-html[data-theme="night"] .sys-chip__desc {
-  color: rgba(196, 228, 255, 0.80);
-}
-
-/* Sleek bottom-center dive progress indicator for Act 2 */
-.systems-progress {
-  position: absolute;
-  left: 50%;
-  bottom: max(56px, calc(env(safe-area-inset-bottom) + 46px));
-  transform: translateX(-50%) translateY(6px);
-  z-index: 32;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 7px 14px 7px 16px;
-  border-radius: 999px;
-  background: rgba(244, 250, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  box-shadow:
-    0 10px 28px rgba(18, 66, 128, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 280ms var(--ease-out), transform 320ms var(--ease-out),
-    background-color var(--theme-transition), border-color var(--theme-transition);
-}
-
-html[data-theme="night"] .systems-progress {
-  background: rgba(10, 24, 46, 0.76);
-  border-color: rgba(176, 224, 255, 0.28);
-  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.82);
-}
-
-.hero[data-act="2"] .systems-progress {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-  pointer-events: auto;
-}
-
-.systems-progress__stage {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: #0d3468;
-  min-width: 18px;
-}
-
-html[data-theme="night"] .systems-progress__stage {
-  color: #ebf6ff;
-}
-
-.systems-progress__track {
-  position: relative;
-  width: 64px;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(27, 86, 153, 0.20);
-  overflow: hidden;
-}
-
-html[data-theme="night"] .systems-progress__track {
-  background: rgba(154, 212, 255, 0.22);
-}
-
-.systems-progress__fill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 8%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #1b5699 0%, #3a92eb 100%);
-}
-
-html[data-theme="night"] .systems-progress__fill {
-  background: linear-gradient(90deg, #4dafff 0%, #ebf6ff 100%);
-  box-shadow: 0 0 8px rgba(154, 212, 255, 0.7);
-}
-
-.systems-progress__label {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  color: #1f4b7a;
-  white-space: nowrap;
-}
-
-html[data-theme="night"] .systems-progress__label {
-  color: rgba(186, 224, 255, 0.78);
-}
-
-.systems-progress__jump {
-  border: 0;
-  border-left: 1px solid rgba(27, 86, 153, 0.22);
-  background: transparent;
-  padding: 2px 0 2px 10px;
-  color: #0d3468;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 180ms var(--ease-out);
-}
-
-.systems-progress__jump:hover,
-.systems-progress__jump:focus-visible {
-  color: #061529;
-}
-
-html[data-theme="night"] .systems-progress__jump {
-  border-left-color: rgba(186, 224, 255, 0.22);
-  color: #dff3ff;
-}
-
-html[data-theme="night"] .systems-progress__jump:hover,
-html[data-theme="night"] .systems-progress__jump:focus-visible {
-  color: #ffffff;
-}
-
-/* Act 3 luminous breathing crystal ice-blue halo inside the circular aperture */
-.portal-aura {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(56vw, 540px);
-  height: min(56vw, 540px);
-  transform: translate(-50%, -50%) scale(0.88);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(168, 220, 255, 0.56) 36%,
-    rgba(107, 174, 235, 0.16) 62%,
-    transparent 76%
-  );
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 520ms var(--ease-out), transform 620ms var(--ease-out);
-  z-index: 2;
-}
-
-.portal-aura::before {
-  content: "";
-  position: absolute;
-  inset: 7%;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow:
-    0 0 42px rgba(107, 174, 235, 0.24),
-    inset 0 0 36px rgba(255, 255, 255, 0.55);
-}
-
-html[data-theme="night"] .portal-aura {
-  background: radial-gradient(
-    circle,
-    rgba(200, 234, 255, 0.36) 0%,
-    rgba(92, 184, 255, 0.24) 28%,
-    rgba(38, 102, 192, 0.09) 54%,
-    transparent 72%
-  );
-}
-
-html[data-theme="night"] .portal-aura::before {
-  border-color: rgba(166, 214, 255, 0.28);
-  box-shadow:
-    0 0 42px rgba(79, 168, 255, 0.18),
-    inset 0 0 36px rgba(92, 184, 255, 0.12);
-}
-
-.hero[data-act="3"] .portal-aura {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1);
-  animation: portalBreathe 4.2s ease-in-out infinite;
-}
-
-@keyframes portalBreathe {
-  0%, 100% { transform: translate(-50%, -50%) scale(0.96); opacity: 0.88; }
-  50% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
-}
-
-/* Layer 2: shared living 2.5D/3D head canvas */
+/* Layer 2: living 2.5D/3D head canvas */
 .hero__avatar {
   position: absolute;
   inset: 0;
@@ -527,17 +133,7 @@ html[data-theme="night"] .portal-aura::before {
   transition: opacity 380ms var(--ease-out), transform 460ms var(--ease-out);
 }
 
-.hero[data-act="2"] .hero__avatar {
-  opacity: 0;
-  transform: scale(0.86);
-}
-
-.hero[data-act="3"] .hero__avatar {
-  opacity: 1;
-  transform: scale(1);
-}
-
-/* Act 1 centered hit zone strictly over the living head */
+/* Centered hit zone strictly over the living head */
 .hero__head-hit {
   position: absolute;
   z-index: 4;
@@ -549,11 +145,6 @@ html[data-theme="night"] .portal-aura::before {
   border-radius: 50%;
   cursor: pointer;
   pointer-events: auto;
-}
-
-.hero[data-act="2"] .hero__head-hit,
-.hero[data-act="3"] .hero__head-hit {
-  pointer-events: none;
 }
 
 /* Frosted Ice-Blue Glass speech bubble above the head on Act 1 click */
@@ -910,8 +501,6 @@ html[data-theme="night"] .hud-toast {
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms var(--ease-out);
 }
 
-.hero[data-act="2"] .hero__left-col,
-.hero[data-act="3"] .hero__left-col,
 .hero.is-exiting .hero__left-col {
   transform: translate(-26px, -50%);
   opacity: 0;
@@ -1026,8 +615,6 @@ html[data-theme="night"] .hero__thesis {
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms var(--ease-out);
 }
 
-.hero[data-act="2"] .hero__right-col,
-.hero[data-act="3"] .hero__right-col,
 .hero.is-exiting .hero__right-col {
   transform: translate(26px, -50%);
   opacity: 0;
@@ -1274,209 +861,6 @@ html[data-theme="night"] .hero__prism-cta.is-prism-bursting {
 }
 
 /* =======================================================================
-   PART 4 — Act 3 Portal Finale Overlay
-   ======================================================================= */
-.portal-ui {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 420ms var(--ease-out), transform 460ms var(--ease-out);
-}
-
-.hero[data-act="3"] .portal-ui {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* Sleek frosted Ice-Blue speech-bubble pill centered above the head */
-.portal-bubble {
-  position: absolute;
-  left: 50%;
-  top: calc(50% - min(30vh, 240px));
-  transform: translate(-50%, 0);
-  padding: 9px 18px;
-  border-radius: 999px;
-  background: rgba(246, 251, 255, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  box-shadow:
-    0 10px 28px rgba(24, 72, 130, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  color: #0d2442;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-  cursor: pointer;
-  pointer-events: none;
-  transition: border-color 200ms var(--ease-out), box-shadow 220ms var(--ease-out),
-    background-color 200ms var(--ease-out), color var(--theme-transition);
-}
-
-.hero[data-act="3"] .portal-bubble {
-  pointer-events: auto;
-  animation: bubbleFloat 3.4s ease-in-out infinite;
-}
-
-.portal-bubble::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -6px;
-  width: 10px;
-  height: 10px;
-  background: rgba(246, 251, 255, 0.90);
-  border-right: 1px solid rgba(255, 255, 255, 0.96);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.96);
-  transform: translateX(-50%) rotate(45deg);
-  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out);
-}
-
-.portal-bubble:hover,
-.portal-bubble.is-hovered {
-  background: rgba(255, 255, 255, 0.96);
-  border-color: #ffffff;
-  box-shadow:
-    0 14px 34px rgba(18, 66, 128, 0.20),
-    0 0 16px rgba(107, 174, 235, 0.24);
-}
-
-html[data-theme="night"] .portal-bubble {
-  background: rgba(12, 26, 48, 0.88);
-  border-color: rgba(155, 214, 255, 0.35);
-  box-shadow:
-    0 14px 32px -12px rgba(0, 0, 0, 0.72),
-    0 0 18px rgba(92, 184, 255, 0.16);
-  color: #f4f9ff;
-}
-
-html[data-theme="night"] .portal-bubble::after {
-  background: rgba(12, 26, 48, 0.90);
-  border-right-color: rgba(155, 214, 255, 0.35);
-  border-bottom-color: rgba(155, 214, 255, 0.35);
-}
-
-html[data-theme="night"] .portal-bubble:hover,
-html[data-theme="night"] .portal-bubble.is-hovered {
-  background: rgba(18, 38, 68, 0.96);
-  border-color: rgba(175, 226, 255, 0.78);
-}
-
-@keyframes bubbleFloat {
-  0%, 100% { transform: translate(-50%, 0); }
-  50% { transform: translate(-50%, -5px); }
-}
-
-/* Invisible click target over the centered portal head */
-.portal-hit {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(30vh, 240px);
-  height: min(36vh, 290px);
-  transform: translate(-50%, -52%);
-  border-radius: 50%;
-  cursor: pointer;
-  pointer-events: none;
-}
-
-.hero[data-act="3"] .portal-hit {
-  pointer-events: auto;
-}
-
-/* Refined frosted prism-glass Open Workstation CTA centered below the portal head */
-.portal-cta {
-  position: absolute;
-  left: 50%;
-  top: calc(50% + min(24vh, 195px));
-  transform: translate(-50%, 0) translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 13px 28px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  box-shadow:
-    0 12px 32px rgba(18, 66, 128, 0.16),
-    inset 0 1px 1px rgba(255, 255, 255, 0.98),
-    inset 0 -1px 2px rgba(120, 188, 255, 0.28);
-  color: #0b1c33;
-  font-family: var(--font-sans);
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  cursor: pointer;
-  pointer-events: none;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms var(--ease-out), background 200ms var(--ease-out),
-    color var(--theme-transition);
-}
-
-.hero[data-act="3"] .portal-cta {
-  pointer-events: auto;
-}
-
-.portal-cta:hover {
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow:
-    0 16px 38px rgba(18, 66, 128, 0.22),
-    0 0 0 1px rgba(138, 232, 255, 0.42),
-    inset 0 1px 1px #ffffff;
-}
-
-html[data-theme="night"] .portal-cta {
-  background: linear-gradient(165deg, rgba(235, 246, 255, 0.94) 0%, rgba(196, 230, 255, 0.88) 100%);
-  border-color: rgba(255, 255, 255, 0.92);
-  box-shadow:
-    0 16px 40px -12px rgba(79, 168, 255, 0.46),
-    0 0 24px rgba(154, 212, 255, 0.24),
-    0 2px 10px rgba(0, 0, 0, 0.4);
-  color: #061428;
-}
-
-.portal-cta:active {
-  transform: translate(-50%, 0) translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.97);
-}
-
-.portal-cta__arrow {
-  display: inline-block;
-  transition: transform 200ms var(--ease-out);
-}
-
-.portal-cta:hover .portal-cta__arrow {
-  transform: translateX(3px);
-}
-
-.portal-replay {
-  position: absolute;
-  left: 50%;
-  bottom: max(58px, calc(env(safe-area-inset-bottom) + 46px));
-  transform: translateX(-50%);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(13, 52, 104, 0.72);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-html[data-theme="night"] .portal-replay {
-  color: rgba(196, 226, 255, 0.56);
-}
-
-/* =======================================================================
    Persistent Bottom Bar
    ======================================================================= */
 .hud-bottombar {
@@ -1524,12 +908,6 @@ html[data-theme="night"] .portal-replay {
 html[data-theme="night"] .hud-scroll-cue {
   color: #bfe0ff;
   text-shadow: none;
-}
-
-.hero[data-act="2"] .hud-scroll-cue,
-.hero[data-act="3"] .hud-scroll-cue {
-  opacity: 0;
-  pointer-events: none;
 }
 
 .hero__theme-btn {
@@ -1707,8 +1085,6 @@ html[data-theme="night"] .hud-social__link:hover {
     text-align: center;
   }
 
-  .hero[data-act="2"] .hero__left-col,
-  .hero[data-act="3"] .hero__left-col,
   .hero.is-exiting .hero__left-col {
     transform: translate(-50%, -18px);
   }
@@ -1741,8 +1117,6 @@ html[data-theme="night"] .hud-social__link:hover {
     width: auto;
   }
 
-  .hero[data-act="2"] .hero__right-col,
-  .hero[data-act="3"] .hero__right-col,
   .hero.is-exiting .hero__right-col {
     transform: translate(-50%, 14px);
   }
@@ -1751,44 +1125,6 @@ html[data-theme="night"] .hud-social__link:hover {
     height: 40px;
     padding: 0 22px;
     font-size: 12.5px;
-  }
-
-  .sys-chip {
-    padding: 8px 11px;
-    gap: 8px;
-    border-radius: 12px;
-  }
-
-  .sys-chip__icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
-    padding: 3px;
-  }
-
-  .sys-chip__title {
-    font-size: 11.5px;
-  }
-
-  .sys-chip__desc {
-    font-size: 9.5px;
-  }
-
-  .portal-bubble {
-    top: calc(50% - 175px);
-    font-size: 12.5px;
-    padding: 7px 16px;
-  }
-
-  .portal-cta {
-    top: calc(50% + 145px);
-    padding: 12px 24px;
-    font-size: 13px;
-  }
-
-  .portal-replay {
-    bottom: max(54px, calc(env(safe-area-inset-bottom) + 42px));
-    font-size: 9.5px;
   }
 
   .hud-bottombar {
@@ -1874,27 +1210,10 @@ html[data-theme="night"] .hud-social__link:hover {
   .hud-social__link {
     font-size: 10px;
   }
-
-  .sys-chip {
-    padding: 7px 10px;
-    gap: 7px;
-  }
-
-  .sys-chip__icon {
-    width: 26px;
-    height: 26px;
-    padding: 3px;
-  }
-
-  .sys-chip__desc {
-    font-size: 9px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hud-status__dot::after,
-  .portal-aura,
-  .portal-bubble,
   .prism-flare {
     animation: none !important;
   }
