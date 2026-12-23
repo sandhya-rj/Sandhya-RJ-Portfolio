@@ -3,6 +3,10 @@ const LENS_ID = 'hero-glass-lens';
 const BEVEL_PX = 15; // width of the curved edge that bends light
 const LENS_STRENGTH = 44; // peak displacement range in CSS px
 const NEAR_RADIUS_PX = 150; // the glass starts reacting this far from its edge
+const REST_ANGLE = 132; // resting direction of the prism rim highlight, in deg
+
+// Signed shortest rotation between two angles, so the rim never spins the long way
+const turn = (from, to) => ((((to - from) % 360) + 540) % 360) - 180;
 
 // Only Chromium renders url() inside backdrop-filter. Safari and Firefox can
 // parse it yet drop the whole filter, so CSS.supports is not enough.
@@ -82,7 +86,7 @@ function createLensFilter() {
   };
 }
 
-/** Edge refraction plus cursor reactive specular for the Open Workstation CTA. */
+/** Edge refraction plus cursor reactive caustic and prism rim for the Open Workstation CTA. */
 export function createGlassOptics(heroEl, btn, { reducedMotion = false } = {}) {
   if (!btn) return { dispose() {} };
 
@@ -101,9 +105,10 @@ export function createGlassOptics(heroEl, btn, { reducedMotion = false } = {}) {
     resizeObserver.observe(btn);
   }
 
-  const REST = { mx: 24, my: 0, near: 0 };
-  const current = { ...REST };
-  let target = { ...REST };
+  const REST = { mx: 30, my: 20, near: 0 };
+  const SETTLE = { mx: 0.1, my: 0.1, near: 0.004, angle: 0.2 };
+  const current = { ...REST, angle: REST_ANGLE };
+  let target = { ...REST, angle: REST_ANGLE };
   let pointer = null;
   let raf = 0;
 
@@ -116,13 +121,20 @@ export function createGlassOptics(heroEl, btn, { reducedMotion = false } = {}) {
         const gapX = Math.max(r.left - pointer.x, 0, pointer.x - r.right);
         const gapY = Math.max(r.top - pointer.y, 0, pointer.y - r.bottom);
         const near = Math.max(0, 1 - Math.hypot(gapX, gapY) / NEAR_RADIUS_PX);
-        target = near > 0
-          ? {
-              mx: Math.max(0, Math.min(100, ((pointer.x - r.left) / r.width) * 100)),
-              my: Math.max(0, Math.min(100, ((pointer.y - r.top) / r.height) * 100)),
-              near: near * near,
-            }
-          : { ...REST };
+        if (near > 0) {
+          const mx = Math.max(0, Math.min(100, ((pointer.x - r.left) / r.width) * 100));
+          const my = Math.max(0, Math.min(100, ((pointer.y - r.top) / r.height) * 100));
+          // Normalised to the pill, so the highlight turns evenly along its length
+          const facing = (Math.atan2(my - 50, mx - 50) * 180) / Math.PI + 90;
+          target = {
+            mx,
+            my,
+            near: near * near,
+            angle: reducedMotion ? REST_ANGLE : REST_ANGLE + turn(REST_ANGLE, facing) * near,
+          };
+        } else {
+          target = { ...REST, angle: REST_ANGLE };
+        }
       }
       pointer = null;
     }
@@ -130,14 +142,17 @@ export function createGlassOptics(heroEl, btn, { reducedMotion = false } = {}) {
     const ease = reducedMotion ? 1 : 0.2;
     let moving = false;
     Object.keys(current).forEach((key) => {
-      const delta = target[key] - current[key];
-      const settled = Math.abs(delta) < (key === 'near' ? 0.004 : 0.1);
+      const delta = key === 'angle'
+        ? turn(current.angle, target.angle)
+        : target[key] - current[key];
+      const settled = Math.abs(delta) < SETTLE[key];
       current[key] = settled ? target[key] : current[key] + delta * ease;
       if (!settled) moving = true;
     });
     btn.style.setProperty('--mx', `${current.mx.toFixed(2)}%`);
     btn.style.setProperty('--my', `${current.my.toFixed(2)}%`);
     btn.style.setProperty('--near', current.near.toFixed(3));
+    btn.style.setProperty('--prism-angle', `${current.angle.toFixed(2)}deg`);
     if (moving) schedule();
   };
 
@@ -152,7 +167,7 @@ export function createGlassOptics(heroEl, btn, { reducedMotion = false } = {}) {
   };
   const onLeave = () => {
     pointer = null;
-    target = { ...REST };
+    target = { ...REST, angle: REST_ANGLE };
     schedule();
   };
 

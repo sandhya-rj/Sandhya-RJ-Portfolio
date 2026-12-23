@@ -14,48 +14,63 @@
   isolation: isolate;
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --hero-pad-x: clamp(24px, 4.2vw, 76px);
+  /* One left rail for the brand, headline, copy and theme button */
+  --hero-pad-x: clamp(32px, 4vw, 64px);
   --hero-pad-y: clamp(20px, 2.2vw, 38px);
-  --hud-pill-h: clamp(32px, 2.25vw, 40px);
+  --hud-pill-h: 36px;
   font-family: var(--font-sans);
-  /* Default Studio Ice (Acts 1, 2, 3): Delicate Frosted Ice-Blue Glass HUD */
-  --hud-bg: rgba(244, 250, 255, 0.62);
-  --hud-bg-hover: rgba(248, 252, 255, 0.84);
-  --hud-border: rgba(255, 255, 255, 0.86);
-  --hud-border-bright: rgba(255, 255, 255, 0.98);
-  --hud-shadow:
-    0 6px 20px rgba(18, 62, 118, 0.08),
-    inset 0 1px 1px rgba(255, 255, 255, 0.90),
-    inset 0 -1px 1px rgba(120, 188, 255, 0.16);
-  --hud-ink: #0b1c33;
-  --hud-ink-muted: #1a385c;
-  --hud-nav-hover-bg: rgba(168, 212, 250, 0.30);
-  --hud-nav-active-bg: rgba(168, 212, 250, 0.44);
-  --hud-nav-active-ink: #0b1c33;
-  --hud-blur: blur(20px) saturate(165%);
-  --ice-dot: #2e96ff;
-  --ice-dot-core: #d8eeff;
-  --ice-dot-halo: rgba(74, 172, 255, 0.55);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+  font-optical-sizing: auto;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+
+  /* Studio Ice: opaque deep ink, clear glass */
+  --ink-strong: #050c1a;
+  --ink-body: #0b172a;
+  --text-halo: 0 1px 10px rgba(236, 247, 255, 0.78), 0 0 1px rgba(255, 255, 255, 0.5);
+  --text-mist: rgba(236, 247, 255, 0.34);
+
+  /* Secondary glass, shared by the HUD pills and the theme button */
+  --hud-body: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.18) 48%, rgba(255, 255, 255, 0.24) 100%);
+  --hud-body-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.26) 48%, rgba(255, 255, 255, 0.34) 100%);
+  --hud-filter: blur(12px) saturate(185%) brightness(1.06);
+  --hud-inner:
+    inset 0 1px 0 rgba(255, 255, 255, 0.80),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.34);
+  --hud-shadow: 0 4px 12px -4px rgba(12, 68, 138, 0.22);
+  --hud-rim: rgba(255, 255, 255, 0.62);
+  --hud-rim-cyan: rgba(110, 231, 255, 0.85);
+  --hud-rim-violet: rgba(192, 168, 255, 0.70);
+  --hud-rim-rose: rgba(255, 206, 232, 0.70);
+  --hud-nav-hover-bg: rgba(255, 255, 255, 0.36);
+  --hud-nav-active-bg: rgba(255, 255, 255, 0.48);
 }
 
-/* Arctic Night (Dark Mode across Acts 1, 2, 3): Deep Frosted Ice Glass HUD */
+/* Form controls reset text-rendering in the UA sheet */
+.hero button {
+  text-rendering: inherit;
+}
+
+/* Arctic Night: smoked glass, luminous ink */
 html[data-theme="night"] .hero {
-  --hud-bg: rgba(14, 34, 62, 0.66);
-  --hud-bg-hover: rgba(22, 50, 88, 0.82);
-  --hud-border: rgba(158, 212, 255, 0.26);
-  --hud-border-bright: rgba(186, 228, 255, 0.48);
-  --hud-shadow:
-    0 8px 24px rgba(4, 12, 28, 0.38),
-    inset 0 1px 0 rgba(190, 226, 255, 0.18);
-  --hud-ink: #eef7ff;
-  --hud-ink-muted: rgba(202, 228, 252, 0.82);
-  --hud-nav-hover-bg: rgba(158, 212, 255, 0.14);
-  --hud-nav-active-bg: rgba(158, 212, 255, 0.22);
-  --hud-nav-active-ink: #f4faff;
-  --hud-blur: blur(20px) saturate(165%);
-  --ice-dot: #7ed4ff;
-  --ice-dot-core: #eaf7ff;
-  --ice-dot-halo: rgba(126, 212, 255, 0.58);
+  --ink-strong: #f6fbff;
+  --ink-body: #e6f2ff;
+  --text-halo: 0 0 3px rgba(2, 10, 24, 0.85), 0 0 10px rgba(2, 10, 24, 0.80), 0 0 18px rgba(2, 10, 24, 0.55);
+  --text-mist: rgba(2, 10, 24, 0.46);
+  --hud-body: linear-gradient(180deg, rgba(34, 66, 110, 0.44) 0%, rgba(10, 26, 52, 0.50) 48%, rgba(18, 44, 82, 0.46) 100%);
+  --hud-body-hover: linear-gradient(180deg, rgba(52, 92, 146, 0.54) 0%, rgba(18, 42, 78, 0.56) 48%, rgba(30, 64, 112, 0.54) 100%);
+  --hud-filter: blur(12px) saturate(170%) brightness(0.82);
+  --hud-inner:
+    inset 0 1px 0 rgba(214, 238, 255, 0.34),
+    inset 0 -2px 4px rgba(126, 200, 255, 0.16);
+  --hud-shadow: 0 4px 12px -4px rgba(2, 14, 38, 0.60);
+  --hud-rim: rgba(186, 226, 255, 0.34);
+  --hud-rim-cyan: rgba(110, 231, 255, 0.70);
+  --hud-rim-violet: rgba(178, 156, 255, 0.62);
+  --hud-rim-rose: rgba(255, 196, 226, 0.52);
+  --hud-nav-hover-bg: rgba(158, 212, 255, 0.16);
+  --hud-nav-active-bg: rgba(158, 212, 255, 0.24);
 }
 
 .hero__visual {
@@ -72,16 +87,10 @@ html[data-theme="night"] .hero {
   position: absolute;
   inset: 0;
   z-index: 3;
-  /* Not `opacity`: that would make this layer a backdrop root and hide the
-     fluted canvas from the glass CTA's backdrop filter */
+  /* Not `opacity` here or on the bars: that would make them backdrop roots
+     and hide the fluted canvas from every glass control inside */
   will-change: transform;
   pointer-events: none;
-}
-
-/* The bars stay their own backdrop roots so their pills render as before */
-.hud-topbar,
-.hud-bottombar {
-  will-change: opacity;
 }
 
 /* Layer 0: full-bleed fluted vertical-rib glass WebGL canvas */
@@ -258,19 +267,18 @@ html[data-theme="night"] .hero__thought::after {
   display: inline-flex;
   align-items: center;
   height: var(--hud-pill-h);
-  font-family: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: clamp(0.75rem, 0.78vw, 0.9rem);
-  font-weight: 500;
-  letter-spacing: 0.15em;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   line-height: 1;
   text-transform: uppercase;
   text-decoration: none;
-  text-shadow: none;
-  color: #0e2847;
-  opacity: 1;
+  text-shadow: var(--text-halo);
+  color: var(--ink-strong);
   white-space: nowrap;
   pointer-events: auto;
-  transition: color 180ms var(--ease-out), opacity 180ms var(--ease-out);
+  transition: color var(--theme-transition);
 }
 
 .hud-brand__text {
@@ -280,55 +288,96 @@ html[data-theme="night"] .hero__thought::after {
 
 .hud-brand sup {
   font-size: 0.74em;
-  font-weight: 400;
+  font-weight: 600;
   vertical-align: super;
   line-height: 0;
   margin-left: 2px;
-  opacity: 1;
   letter-spacing: 0;
 }
-
-.hud-brand:hover {
-  color: #0e2b4e;
-  opacity: 1;
-}
-
-html[data-theme="night"] .hud-brand {
-  color: rgba(226, 241, 255, 0.85);
-  text-shadow: none;
-}
-
-html[data-theme="night"] .hud-brand:hover {
-  color: #ffffff;
-  opacity: 1;
+/* Secondary glass: ::before is the glass, ::after the rim, content sits above both */
+.hud-pill,
+.hero__theme-btn {
+  position: relative;
+  isolation: isolate;
+  border-radius: 999px;
+  box-shadow: var(--hud-shadow);
+  color: var(--ink-body);
+  pointer-events: auto;
+  transition:
+    color var(--theme-transition),
+    box-shadow 200ms var(--ease-out),
+    transform 160ms var(--ease-out);
 }
 
 .hud-pill {
-  position: relative;
   display: inline-flex;
   align-items: center;
   height: var(--hud-pill-h);
-  border-radius: 999px;
-  background: var(--hud-bg);
-  border: 1px solid var(--hud-border);
-  backdrop-filter: var(--hud-blur);
-  -webkit-backdrop-filter: var(--hud-blur);
-  box-shadow: var(--hud-shadow);
-  color: var(--hud-ink);
   font-family: var(--font-sans);
-  font-size: clamp(0.72rem, 0.75vw, 0.88rem);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: -0.006em;
-  text-shadow: none;
+  letter-spacing: 0;
   text-decoration: none;
   white-space: nowrap;
-  pointer-events: auto;
-  transition:
-    background-color 180ms var(--ease-out),
-    border-color 180ms var(--ease-out),
-    color 180ms var(--ease-out),
-    box-shadow 200ms var(--ease-out),
-    transform 160ms var(--ease-out);
+}
+
+.hud-pill::before,
+.hud-pill::after,
+.hero__theme-btn::before,
+.hero__theme-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.hud-pill::before,
+.hero__theme-btn::before {
+  z-index: 0;
+  background: var(--hud-body);
+  -webkit-backdrop-filter: var(--hud-filter);
+  backdrop-filter: var(--hud-filter);
+  box-shadow: var(--hud-inner);
+}
+
+.hud-pill::after,
+.hero__theme-btn::after {
+  z-index: 1;
+  padding: 1px;
+  background:
+    linear-gradient(
+      100deg,
+      transparent 8%,
+      var(--hud-rim-cyan) 26%,
+      var(--hud-rim-violet) 46%,
+      var(--hud-rim-rose) 60%,
+      var(--hud-rim-cyan) 78%,
+      transparent 94%
+    ) no-repeat 0 0 / 0% 100%,
+    linear-gradient(var(--hud-rim), var(--hud-rim));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: background-size 420ms var(--ease-out);
+}
+
+.hud-pill > :not(.prism-flare),
+.hero__theme-btn > svg {
+  position: relative;
+  z-index: 3;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hud-pill:hover::after,
+  .hero__theme-btn:hover::after {
+    background-size: 100% 100%, auto;
+  }
+
+  .hud-contact:hover::before,
+  .hero__theme-btn:hover::before {
+    background: var(--hud-body-hover);
+  }
 }
 
 /* Top-Center Slim Navigation Pill (Projects · Workstation · Resume) */
@@ -346,21 +395,17 @@ html[data-theme="night"] .hud-brand:hover {
   height: 100%;
   padding: 0 clamp(11px, 0.9vw, 15px);
   border-radius: 999px;
-  color: var(--hud-ink-muted);
-  font-family: var(--font-sans);
-  font-size: clamp(0.72rem, 0.75vw, 0.88rem);
+  color: var(--ink-body);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: -0.006em;
-  text-shadow: none;
   cursor: pointer;
   transition:
-    color 160ms ease,
     background-color 180ms ease,
     transform 140ms var(--ease-out);
 }
 
 .hud-nav__item:hover {
-  color: var(--hud-nav-active-ink);
+  color: var(--ink-strong);
   background: var(--hud-nav-hover-bg);
 }
 
@@ -369,7 +414,7 @@ html[data-theme="night"] .hud-brand:hover {
 }
 
 .hud-nav__item.is-active {
-  color: var(--hud-nav-active-ink);
+  color: var(--ink-strong);
   background: var(--hud-nav-active-bg);
 }
 
@@ -431,61 +476,53 @@ html[data-theme="night"] .hud-toast {
 .hud-clock {
   padding: 0 clamp(11px, 0.9vw, 15px);
   font-family: var(--font-mono);
-  font-size: clamp(0.7rem, 0.72vw, 0.84rem);
-  font-weight: 500;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-  color: var(--hud-ink-muted);
 }
 
 .hud-status {
   padding: 0 clamp(11px, 0.9vw, 15px);
-  gap: clamp(6px, 0.48vw, 9px);
-  color: var(--hud-ink);
+  gap: 8px;
 }
 
-/* Strictly Ice-Blue blinking availability dot (zero green) */
+/* Emerald availability dot with a tight glow */
 .hud-status__dot {
-  position: relative;
-  width: clamp(6px, 0.42vw, 8px);
-  height: clamp(6px, 0.42vw, 8px);
+  width: 8px;
+  height: 8px;
   flex: none;
   border-radius: 50%;
 }
 
-.hud-status__dot::before {
+.hud-status__dot::before,
+.hud-status__dot::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 36%, var(--ice-dot-core) 0%, var(--ice-dot) 62%, #1d7fe8 100%);
-  box-shadow: 0 0 8px var(--ice-dot-halo);
+  background: #10b981;
+}
+
+.hud-status__dot::before {
+  z-index: 1;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.70), 0 0 7px 1px rgba(16, 185, 129, 0.75);
 }
 
 .hud-status__dot::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  background: var(--ice-dot-halo);
-  animation: iceDotPulse 2.2s ease-out infinite;
+  animation: statusDotPulse 2.2s ease-out infinite;
 }
 
-@keyframes iceDotPulse {
-  0% { transform: scale(0.8); opacity: 0.9; }
-  75%, 100% { transform: scale(2.6); opacity: 0; }
+@keyframes statusDotPulse {
+  0% { transform: scale(1); opacity: 0.6; }
+  75%, 100% { transform: scale(2.2); opacity: 0; }
 }
 
 .hud-contact {
   padding: 0 clamp(12px, 0.95vw, 16px);
   gap: clamp(6px, 0.48vw, 8px);
-  font-weight: 500;
   cursor: pointer;
 }
 
 .hud-contact:hover {
-  background: var(--hud-bg-hover);
-  border-color: var(--hud-border-bright);
   transform: translateY(-1px);
 }
 
@@ -496,61 +533,88 @@ html[data-theme="night"] .hud-toast {
 .hud-contact svg {
   width: clamp(13px, 0.9vw, 15px);
   height: clamp(13px, 0.9vw, 15px);
-  opacity: 0.85;
 }
 
 /* =======================================================================
    PART 2 — Act 1 Hero Editorial Brand & Right Anchor Controls
    ======================================================================= */
-.hero__left-col {
+/* Both columns span the full height and centre with flex, so left copy, portrait
+   and CTA share the 50% line without fractional transforms */
+.hero__left-col,
+.hero__right-col {
   position: absolute;
   z-index: 4;
-  left: var(--hero-pad-x);
-  top: 50%;
-  transform: translateY(-50%);
-  max-width: min(640px, 36vw);
-  text-align: left;
+  top: 0;
+  bottom: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  pointer-events: auto;
+  justify-content: center;
+  pointer-events: none;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms var(--ease-out);
 }
 
+.hero__left-col {
+  left: var(--hero-pad-x);
+  align-items: flex-start;
+  max-width: min(640px, 36vw);
+  text-align: left;
+}
+
+/* Wide, edgeless light behind the copy: evens out dark ribs without a visible box */
+.hero__left-col::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -30%;
+  right: -16%;
+  top: calc(50% - 210px);
+  height: 420px;
+  background: radial-gradient(closest-side, var(--text-mist), transparent);
+  /* Eased falloff, so no edge shows even over a bright streak */
+  -webkit-mask: radial-gradient(closest-side, #000 20%, rgba(0, 0, 0, 0.5) 60%, transparent);
+  mask: radial-gradient(closest-side, #000 20%, rgba(0, 0, 0, 0.5) 60%, transparent);
+}
+
+.hero__left-col > * {
+  pointer-events: auto;
+}
+
 .hero.is-exiting .hero__left-col {
-  transform: translate(-26px, -50%);
+  transform: translateX(-26px);
   opacity: 0;
+}
+
+.hero.is-exiting .hero__left-col > *,
+.hero.is-exiting .hero__right-col > * {
   pointer-events: none;
 }
 
 .hero__name {
-  margin: 0;
+  /* Optical: puts the stem of H flush with the I below it */
+  margin: 0 0 0 -0.04em;
   padding: 0;
   font-family: var(--font-sans);
   font-size: clamp(2.35rem, 3.95vw, 4.75rem);
-  font-weight: 500;
-  letter-spacing: -0.04em;
-  line-height: 1.03;
-  color: #0b1c33;
-  text-shadow: none;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+  white-space: nowrap;
+  color: var(--ink-strong);
+  text-shadow: var(--text-halo);
   transition: color var(--theme-transition);
-}
-
-html[data-theme="night"] .hero__name {
-  color: #f2f8ff;
-  text-shadow: 0 0 10px rgba(2, 10, 24, 0.60), 0 1px 2px rgba(2, 10, 24, 0.50);
 }
 
 .hero__mask {
   display: block;
   overflow: hidden;
-  padding-bottom: 0.16em;
-  margin-bottom: -0.16em;
+  /* Room for descenders and the text halo, so the mask never cuts a visible edge */
+  padding: 0.6em;
+  margin: -0.6em;
 }
 
 .hero__mask-line {
   display: block;
-  transform: translateY(112%);
+  transform: translateY(165%);
   transition: transform 640ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -559,16 +623,16 @@ html[data-theme="night"] .hero__name {
 }
 
 .hero__thesis {
-  margin: clamp(14px, 1.15vw, 22px) 0 0;
+  margin: 15px 0 0;
   padding: 0;
   max-width: 35ch;
   text-wrap: balance;
   font-family: var(--font-sans);
-  font-size: clamp(0.92rem, 0.96vw, 1.15rem);
-  font-weight: 400;
-  line-height: 1.62;
-  color: #0f2847;
-  text-shadow: none;
+  font-size: clamp(14.5px, 1.05vw, 16px);
+  font-weight: 500;
+  line-height: 1.56;
+  color: var(--ink-body);
+  text-shadow: var(--text-halo);
   opacity: 0;
   transform: translateY(12px);
   transition: opacity 520ms cubic-bezier(0.16, 1, 0.3, 1) 140ms,
@@ -576,35 +640,24 @@ html[data-theme="night"] .hero__name {
     color var(--theme-transition);
 }
 
-html[data-theme="night"] .hero__thesis {
-  color: #d6e8fb;
-  /* Holds contrast when a bright rib drifts behind the copy */
-  text-shadow: 0 0 3px rgba(2, 10, 24, 0.85), 0 0 10px rgba(2, 10, 24, 0.80), 0 0 18px rgba(2, 10, 24, 0.55);
-}
-
 .hero.is-entered .hero__thesis {
   opacity: 1;
   transform: translateY(0);
 }
 
-/* Right Anchor Control (Single Minimal Optical Prism CTA) */
+/* Right Anchor Control: the primary action */
 .hero__right-col {
-  position: absolute;
-  z-index: 4;
   right: var(--hero-pad-x);
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
   align-items: flex-end;
+}
+
+.hero__right-col > * {
   pointer-events: auto;
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms var(--ease-out);
 }
 
 .hero.is-exiting .hero__right-col {
-  transform: translate(26px, -50%);
+  transform: translateX(26px);
   opacity: 0;
-  pointer-events: none;
 }
 
 /* Shared Optical Prism Reflection Trigger (CTA + Interactive HUD Pills) */
@@ -648,11 +701,12 @@ html[data-theme="night"] .hero__thesis {
       rgba(184, 206, 255, 0.38) 63%,
       transparent 80%
     );
-  mix-blend-mode: normal;
 }
 
+/* Dimmed rather than blended: a blend mode here isolates the button and cuts
+   its backdrop filter off from the canvas */
 html[data-theme="night"] .prism-flare {
-  mix-blend-mode: screen;
+  --flare-peak: 0.36;
 }
 
 .prism-flare--subtle {
@@ -691,7 +745,7 @@ html[data-theme="night"] .prism-flare {
     transform: translate(-50%, -50%) scale(0.16) rotate(-20deg);
   }
   20% {
-    opacity: 0.72;
+    opacity: var(--flare-peak, 0.72);
   }
   100% {
     opacity: 0;
@@ -699,167 +753,168 @@ html[data-theme="night"] .prism-flare {
   }
 }
 
-/* Sculpted 3D Optical Glass CTA (`Open Workstation`)
-   Volume  : button background + backdrop filter (flutes stay visible, bent at the edge)
-   ::before: curved dome softbox reflection
-   ::after : diagonal glint sweep on hover
-   __optics: cursor reactive specular pool (::before) and Fresnel rim (::after)
-   --mx / --my / --near are driven from hero.js */
+/* Primary CTA: 3D prism glass, one optical effect per layer, text never filtered
+   __glass         : refractive body, backdrop filter and internal bounce
+   __optics::before: caustic orb that follows the cursor
+   __optics::after : resting glint sweep
+   ::after         : convex dome softbox
+   ::before        : masked prism rim
+   --mx / --my / --near / --prism-angle come from glassOptics.js */
 .hero__prism-cta {
-  --glass-ink: #0b1526;
-  --glass-halo: rgba(255, 255, 255, 0.55);
-  --glass-filter: blur(10px) saturate(190%) brightness(1.08) contrast(1.04);
-  --glass-body:
-    radial-gradient(74% 62% at 50% 116%, rgba(255, 252, 244, 0.56) 0%, rgba(206, 238, 255, 0.18) 52%, rgba(206, 238, 255, 0) 100%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.14) 48%, rgba(226, 244, 255, 0.16) 100%);
+  --glass-filter: blur(14px) saturate(215%) brightness(1.08) contrast(1.05);
+  --glass-body: linear-gradient(155deg, rgba(255, 255, 255, 0.44) 0%, rgba(226, 245, 255, 0.16) 46%, rgba(196, 232, 255, 0.28) 100%);
   --glass-inner:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.72),
-    inset 0 -2px 3px rgba(255, 255, 255, 0.50),
-    inset 0 -8px 12px -5px rgba(224, 244, 255, 0.66),
-    inset 7px 0 10px -7px rgba(30, 104, 190, 0.30),
-    inset -7px 0 10px -7px rgba(30, 104, 190, 0.34);
+    inset 0 -3px 7px rgba(255, 255, 255, 0.62),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.95),
+    inset 9px 0 12px -9px rgba(110, 231, 255, 0.85),
+    inset -9px 0 12px -9px rgba(192, 168, 255, 0.75);
   --glass-shadow-rest:
-    0 0 0 0.5px rgba(28, 96, 176, 0.30),
-    0 1px 2px rgba(24, 92, 172, 0.30),
-    0 6px 12px -3px rgba(28, 104, 196, 0.30),
-    0 16px 28px -8px rgba(36, 118, 214, 0.36);
+    0 16px 34px -8px rgba(12, 68, 138, 0.30),
+    0 5px 14px -3px rgba(34, 124, 212, 0.22),
+    0 1px 2px rgba(255, 255, 255, 0.55);
   --glass-shadow-hover:
-    0 0 0 0.5px rgba(28, 96, 176, 0.28),
-    0 2px 4px rgba(24, 92, 172, 0.24),
-    0 10px 18px -4px rgba(28, 104, 196, 0.32),
-    0 24px 40px -10px rgba(36, 124, 224, 0.46);
+    0 22px 42px -8px rgba(12, 68, 138, 0.36),
+    0 8px 18px -3px rgba(34, 124, 212, 0.30),
+    0 1px 2px rgba(255, 255, 255, 0.60);
   --glass-shadow-press:
-    0 0 0 0.5px rgba(28, 96, 176, 0.36),
-    0 1px 2px rgba(24, 92, 172, 0.34),
-    0 3px 7px -2px rgba(28, 104, 196, 0.36);
-  --dome-hi: rgba(255, 255, 255, 0.80);
-  --dome-lo: rgba(255, 255, 255, 0.10);
-  --rim-top: rgba(255, 255, 255, 1);
-  --rim-side: rgba(176, 228, 255, 0.42);
-  --rim-low: rgba(255, 255, 255, 0.80);
-  --spot-core: rgba(255, 255, 255, 0.62);
-  --spot-edge: rgba(190, 234, 255, 0.24);
+    0 5px 12px -4px rgba(12, 68, 138, 0.36),
+    0 2px 5px -1px rgba(34, 124, 212, 0.28),
+    0 1px 1px rgba(255, 255, 255, 0.50);
+  --dome: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.22) 44%, rgba(255, 255, 255, 0) 52%);
+  --caustic: rgba(255, 255, 255, 0.65);
+  --glint: rgba(255, 255, 255, 0.70);
+  --rim-white: #ffffff;
+  --rim-cyan: rgba(110, 231, 255, 0.92);
+  --rim-violet: rgba(192, 168, 255, 0.72);
+  --rim-rose: rgba(255, 206, 232, 0.65);
+  --rim-aqua: rgba(142, 244, 255, 0.90);
 
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: calc(clamp(12px, 0.85vw, 16px) + 1px) calc(clamp(24px, 1.65vw, 32px) + 1px);
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 24px 0 28px;
   border: 0;
-  border-radius: 999px;
-  background: var(--glass-body);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-inner), var(--glass-shadow-rest);
+  border-radius: 9999px;
+  box-shadow: var(--glass-shadow-rest);
   font-family: var(--font-sans);
-  font-size: clamp(0.84rem, 0.86vw, 1.02rem);
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  color: var(--glass-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0;
+  color: var(--ink-strong);
   cursor: pointer;
   white-space: nowrap;
-  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(1);
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
   transition:
     transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 280ms var(--ease-out),
     color var(--theme-transition);
 }
 
-/* Chromium only (class set by hero.js): bend the flutes through the bevel.
-   Lower blur and saturation keep the ribs readable and the glass clear, not cyan. */
+/* Chromium only (class set by glassOptics.js): bend the backdrop through the bevel */
 .hero__prism-cta.has-refraction {
-  --glass-filter: blur(1px) url("#hero-glass-lens") saturate(140%) brightness(1.08) contrast(1.04);
+  --glass-filter: blur(7px) url("#hero-glass-lens") blur(1px) saturate(215%) brightness(1.08) contrast(1.05);
 }
 
-.hero__prism-cta > .hero__prism-cta__label {
+.hero__prism-cta > .hero__prism-cta__glass,
+.hero__prism-cta > .hero__prism-cta__optics {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.hero__prism-cta > .hero__prism-cta__glass {
+  z-index: 0;
+  background: var(--glass-body);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-inner);
+}
+
+.hero__prism-cta > .hero__prism-cta__optics {
+  z-index: 1;
+  overflow: hidden;
+}
+
+.hero__prism-cta > .hero__prism-cta__label,
+.hero__prism-cta > .hero__prism-cta__arrow {
   z-index: 4;
-  text-shadow: 0 0 5px var(--glass-halo), 0 1px 0 var(--glass-halo);
 }
 
-/* Curved dome: an elliptical softbox sheen that feathers out before mid height */
-.hero__prism-cta::before {
+.hero__prism-cta__arrow {
+  flex: none;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero__prism-cta__optics::before {
   content: "";
   position: absolute;
-  z-index: 1;
-  top: 2px;
-  left: 3.5%;
-  right: 3.5%;
-  height: 56%;
-  border-radius: 999px 999px 50% 50% / 100% 100% 60% 60%;
-  background: radial-gradient(
-    66% 108% at 42% -14%,
-    var(--dome-hi) 0%,
-    var(--dome-lo) 62%,
-    transparent 100%
-  );
-  pointer-events: none;
-  transition: opacity 260ms var(--ease-out), transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  opacity: 0.9;
-  transform-origin: 50% 0;
+  inset: 0;
+  background: radial-gradient(circle 110px at var(--mx, 30%) var(--my, 20%), var(--caustic), transparent 58%);
+  opacity: calc(0.35 + var(--near, 0) * 0.65);
 }
 
-/* Diagonal glint, parked outside the pill until hover */
+/* One sweep every 7s, parked outside the pill in between */
+.hero__prism-cta__optics::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, var(--glint) 46%, var(--rim-cyan) 56%, transparent);
+  opacity: 0.8;
+  transform: translateX(-160%) skewX(-24deg);
+  animation: prismGlint 7s cubic-bezier(0.45, 0, 0.25, 1) 2s infinite;
+  transition: opacity 180ms var(--ease-out);
+}
+
+@keyframes prismGlint {
+  0% { transform: translateX(-160%) skewX(-24deg); }
+  24%, 100% { transform: translateX(400%) skewX(-24deg); }
+}
+
 .hero__prism-cta::after {
   content: "";
   position: absolute;
   z-index: 2;
-  inset: -40% -20%;
-  background: linear-gradient(
-    112deg,
-    transparent 40%,
-    rgba(255, 255, 255, 0.42) 48%,
-    rgba(176, 232, 255, 0.20) 53%,
-    transparent 61%
-  );
-  transform: translateX(-72%);
+  inset: 2px 5px;
+  border-radius: inherit;
+  background: var(--dome);
+  opacity: 0.8;
   pointer-events: none;
-  opacity: 0;
+  transform-origin: 50% 0;
+  transition: opacity 260ms var(--ease-out), transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.hero__prism-cta > .hero__prism-cta__optics {
+.hero__prism-cta::before {
+  content: "";
   position: absolute;
   z-index: 3;
   inset: 0;
+  padding: 1.75px;
   border-radius: inherit;
-  pointer-events: none;
-}
-
-.hero__prism-cta__optics::before,
-.hero__prism-cta__optics::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-/* Specular pool that glides under the cursor */
-.hero__prism-cta__optics::before {
-  background: radial-gradient(
-    46px 26px at var(--mx, 30%) var(--my, 0%),
-    var(--spot-core) 0%,
-    var(--spot-edge) 52%,
-    transparent 100%
+  background: conic-gradient(
+    from var(--prism-angle, 132deg),
+    var(--rim-white) 0deg,
+    var(--rim-cyan) 38deg,
+    var(--rim-violet) 78deg,
+    var(--rim-rose) 112deg,
+    var(--rim-white) 160deg,
+    var(--rim-aqua) 212deg,
+    var(--rim-violet) 256deg,
+    var(--rim-rose) 288deg,
+    var(--rim-aqua) 324deg,
+    var(--rim-white) 360deg
   );
-  opacity: var(--near, 0);
-}
-
-/* Fresnel rim: hot spot follows the cursor, base is lit from the top left */
-.hero__prism-cta__optics::after {
-  padding: 1.25px;
-  background:
-    radial-gradient(58px 40px at var(--mx, 24%) var(--my, 0%), var(--rim-top) 0%, transparent 100%),
-    linear-gradient(
-      172deg,
-      var(--rim-top) 0%,
-      var(--rim-top) 20%,
-      var(--rim-side) 48%,
-      var(--rim-side) 64%,
-      var(--rim-low) 100%
-    );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  opacity: 0.9;
+  opacity: 0.92;
+  pointer-events: none;
   transition: opacity 260ms var(--ease-out);
 }
 
@@ -878,73 +933,69 @@ html[data-theme="night"] .prism-flare {
 
 @media (hover: hover) and (pointer: fine) {
   .hero__prism-cta:hover {
-    box-shadow: var(--glass-inner), var(--glass-shadow-hover);
-    transform: translate3d(var(--mag-x, 0px), calc(var(--mag-y, 0px) - var(--lift, 2px)), 0) scale(1);
+    /* Sharper dispersion: denser spectral stops */
+    --rim-cyan: rgba(84, 224, 255, 1);
+    --rim-violet: rgba(176, 146, 255, 0.95);
+    --rim-rose: rgba(255, 188, 224, 0.90);
+    --rim-aqua: rgba(120, 242, 255, 1);
+    box-shadow: var(--glass-shadow-hover);
+    transform: translate3d(var(--mag-x, 0px), calc(var(--mag-y, 0px) - var(--lift, 2px)), 0);
   }
 
-  .hero__prism-cta:hover::before,
+  .hero__prism-cta:hover::before {
+    opacity: 1;
+  }
+
+  .hero__prism-cta:hover .hero__prism-cta__arrow {
+    transform: translateX(4px);
+  }
+
   .hero__prism-cta:hover .hero__prism-cta__optics::after {
-    opacity: 1;
-  }
-
-  .hero__prism-cta:hover::after {
-    opacity: 1;
-    transform: translateX(72%);
-    transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity: 0;
+    animation-play-state: paused;
   }
 }
 
 /* Declared after hover so a press always wins */
 .hero__prism-cta:active {
-  box-shadow: var(--glass-inner), var(--glass-shadow-press);
-  transform: translate3d(var(--mag-x, 0px), 0.5px, 0) scale(0.98);
+  box-shadow: var(--glass-shadow-press);
+  transform: translate3d(var(--mag-x, 0px), 0.5px, 0) scale(0.985);
   transition-duration: 110ms;
 }
 
-.hero__prism-cta:active::before {
-  transform: scaleY(0.72);
+.hero__prism-cta:active::after {
+  transform: scaleY(0.8);
   transition-duration: 110ms;
 }
 
 /* Arctic Night: smoked crystal */
 html[data-theme="night"] .hero__prism-cta {
-  --glass-ink: #f4faff;
-  --glass-halo: rgba(2, 10, 24, 0.55);
-  --glass-filter: blur(10px) saturate(170%) brightness(0.86) contrast(1.06);
-  --glass-body:
-    radial-gradient(74% 62% at 50% 116%, rgba(150, 214, 255, 0.40) 0%, rgba(92, 170, 240, 0.16) 52%, rgba(92, 170, 240, 0) 100%),
-    linear-gradient(180deg, rgba(16, 36, 66, 0.36) 0%, rgba(8, 22, 44, 0.46) 52%, rgba(14, 38, 72, 0.38) 100%);
+  --glass-filter: blur(14px) saturate(190%) brightness(0.9) contrast(1.05);
+  --glass-body: linear-gradient(155deg, rgba(86, 134, 196, 0.42) 0%, rgba(14, 34, 66, 0.46) 46%, rgba(40, 88, 150, 0.44) 100%);
   --glass-inner:
-    inset 0 1.5px 2px rgba(214, 238, 255, 0.34),
-    inset 0 -2px 3px rgba(150, 214, 255, 0.28),
-    inset 0 -8px 12px -5px rgba(96, 178, 248, 0.40),
-    inset 7px 0 10px -7px rgba(126, 206, 255, 0.34),
-    inset -7px 0 10px -7px rgba(126, 206, 255, 0.34);
+    inset 0 -3px 7px rgba(126, 200, 255, 0.42),
+    inset 0 1.5px 1.5px rgba(226, 243, 255, 0.60),
+    inset 9px 0 12px -9px rgba(110, 231, 255, 0.60),
+    inset -9px 0 12px -9px rgba(178, 156, 255, 0.60);
   --glass-shadow-rest:
-    0 0 0 0.5px rgba(4, 18, 42, 0.60),
-    0 2px 4px rgba(4, 20, 48, 0.44),
-    0 8px 16px -4px rgba(8, 44, 98, 0.50),
-    0 18px 32px -10px rgba(24, 96, 184, 0.44);
+    0 16px 34px -8px rgba(20, 92, 190, 0.50),
+    0 5px 14px -3px rgba(34, 124, 212, 0.34),
+    0 1px 2px rgba(150, 214, 255, 0.24);
   --glass-shadow-hover:
-    0 0 0 0.5px rgba(4, 18, 42, 0.56),
-    0 3px 6px rgba(4, 20, 48, 0.40),
-    0 12px 22px -5px rgba(8, 44, 98, 0.54),
-    0 26px 44px -12px rgba(44, 132, 230, 0.58);
+    0 22px 42px -8px rgba(30, 112, 220, 0.62),
+    0 8px 18px -3px rgba(44, 140, 232, 0.42),
+    0 1px 2px rgba(150, 214, 255, 0.30);
   --glass-shadow-press:
-    0 0 0 0.5px rgba(4, 18, 42, 0.66),
-    0 1px 2px rgba(4, 20, 48, 0.50),
-    0 3px 8px -2px rgba(8, 44, 98, 0.56);
-  --dome-hi: rgba(222, 242, 255, 0.40);
-  --dome-lo: rgba(190, 226, 255, 0.09);
-  --rim-top: rgba(236, 248, 255, 0.92);
-  --rim-side: rgba(126, 200, 255, 0.26);
-  --rim-low: rgba(178, 226, 255, 0.56);
-  --spot-core: rgba(214, 240, 255, 0.34);
-  --spot-edge: rgba(126, 206, 255, 0.14);
+    0 5px 12px -4px rgba(20, 92, 190, 0.56),
+    0 2px 5px -1px rgba(34, 124, 212, 0.38),
+    0 1px 1px rgba(150, 214, 255, 0.22);
+  --dome: linear-gradient(180deg, rgba(226, 243, 255, 0.40) 0%, rgba(198, 228, 255, 0.10) 44%, rgba(198, 228, 255, 0) 52%);
+  --caustic: rgba(170, 220, 255, 0.36);
+  --glint: rgba(214, 238, 255, 0.38);
 }
 
 html[data-theme="night"] .hero__prism-cta.has-refraction {
-  --glass-filter: blur(1px) url("#hero-glass-lens") saturate(140%) brightness(0.86) contrast(1.06);
+  --glass-filter: blur(7px) url("#hero-glass-lens") blur(1px) saturate(190%) brightness(0.9) contrast(1.05);
 }
 
 /* =======================================================================
@@ -975,48 +1026,27 @@ html[data-theme="night"] .hero__prism-cta.has-refraction {
 .hud-scroll-cue {
   justify-self: center;
   font-family: var(--font-mono);
-  font-size: clamp(0.63rem, 0.62vw, 0.75rem);
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  text-shadow: none;
-  color: #163a63;
-  opacity: 0.86;
+  text-shadow: var(--text-halo);
+  color: var(--ink-strong);
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
-  transition: opacity 200ms var(--ease-out), color var(--theme-transition);
-}
-
-.hud-scroll-cue:hover {
-  opacity: 1;
-}
-
-html[data-theme="night"] .hud-scroll-cue {
-  color: #bfe0ff;
-  text-shadow: none;
+  transition: color var(--theme-transition);
 }
 
 .hero__theme-btn {
   display: grid;
   place-items: center;
-  width: clamp(30px, 2.05vw, 38px);
-  height: clamp(30px, 2.05vw, 38px);
-  border-radius: 999px;
-  background: var(--hud-bg);
-  border: 1px solid var(--hud-border);
-  backdrop-filter: var(--hud-blur);
-  -webkit-backdrop-filter: var(--hud-blur);
-  box-shadow: var(--hud-shadow);
-  color: var(--hud-ink);
+  width: 36px;
+  height: 36px;
   cursor: pointer;
-  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out),
-    color 180ms var(--ease-out), transform 150ms var(--ease-out);
 }
 
 .hero__theme-btn:hover {
-  background: var(--hud-bg-hover);
-  border-color: var(--hud-border-bright);
   transform: translateY(-1px);
 }
 
@@ -1032,19 +1062,15 @@ html[data-theme="night"] .hud-scroll-cue {
 html[data-theme="ice"] .icon-moon { display: none; }
 html[data-theme="night"] .icon-sun { display: none; }
 
-.hud-copyright {
+.hud-copyright,
+.hud-social__link {
   font-family: var(--font-sans);
-  font-size: clamp(0.75rem, 0.76vw, 0.88rem);
+  font-size: 13px;
   font-weight: 500;
-  color: #0e2847;
-  text-shadow: none;
-  transition: color 300ms var(--ease-out);
+  color: var(--ink-body);
+  text-shadow: var(--text-halo);
   white-space: nowrap;
-}
-
-html[data-theme="night"] .hud-copyright {
-  color: #bdd8f4;
-  text-shadow: none;
+  transition: color 200ms var(--ease-out);
 }
 
 .hud-social {
@@ -1055,27 +1081,10 @@ html[data-theme="night"] .hud-copyright {
   pointer-events: auto;
 }
 
-.hud-social__link {
-  font-family: var(--font-sans);
-  font-size: clamp(0.75rem, 0.76vw, 0.88rem);
-  font-weight: 500;
-  color: #0e2847;
-  text-shadow: none;
-  transition: color 200ms var(--ease-out), opacity 160ms ease;
-}
-
 .hud-social__link:hover {
-  color: #061529;
-  opacity: 1;
-}
-
-html[data-theme="night"] .hud-social__link {
-  color: #bdd8f4;
-  text-shadow: none;
-}
-
-html[data-theme="night"] .hud-social__link:hover {
-  color: #ffffff;
+  color: var(--ink-strong);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* =======================================================================
@@ -1091,24 +1100,23 @@ html[data-theme="night"] .hud-social__link:hover {
   }
 
   .hud-brand {
-    font-size: 11px;
-    height: 30px;
+    font-size: 13px;
+    height: 32px;
   }
 
   .hud-nav {
-    height: 30px;
+    height: 32px;
     padding: 3px;
     gap: 2px;
   }
 
   .hud-nav__item {
-    height: 22px;
     padding: 0 10px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .hud-toast {
-    top: calc(max(12px, env(safe-area-inset-top)) + 84px);
+    top: calc(max(12px, env(safe-area-inset-top)) + 88px);
     font-size: 11px;
     padding: 7px 14px;
   }
@@ -1118,8 +1126,8 @@ html[data-theme="night"] .hud-social__link:hover {
   }
 
   .hud-pill {
-    height: 30px;
-    font-size: 11px;
+    height: 32px;
+    font-size: 12px;
   }
 
   .hud-clock {
@@ -1180,17 +1188,26 @@ html[data-theme="night"] .hud-social__link:hover {
   }
 
   .hero__left-col {
-    left: 50%;
+    left: 0;
+    right: 0;
     top: 49%;
-    transform: translateX(-50%);
-    max-width: min(480px, calc(100vw - 36px));
-    width: 100%;
+    bottom: auto;
+    margin-inline: auto;
+    width: min(480px, calc(100vw - 36px));
+    max-width: none;
     align-items: center;
     text-align: center;
   }
 
+  .hero__left-col::before {
+    left: -5%;
+    right: -5%;
+    top: -20px;
+    height: calc(100% + 60px);
+  }
+
   .hero.is-exiting .hero__left-col {
-    transform: translate(-50%, -18px);
+    transform: translateY(-18px);
   }
 
   .hero__name {
@@ -1199,31 +1216,19 @@ html[data-theme="night"] .hud-social__link:hover {
   }
 
   .hero__thesis {
-    margin: 12px auto 0;
-    font-size: 13px;
-    line-height: 1.54;
-    max-width: 31ch;
+    margin: 14px auto 0;
   }
 
   .hero__right-col {
-    right: auto;
-    left: 50%;
+    right: 0;
+    left: 0;
     top: auto;
-    bottom: max(68px, calc(env(safe-area-inset-bottom) + 56px));
-    transform: translateX(-50%);
+    bottom: max(76px, calc(env(safe-area-inset-bottom) + 64px));
     align-items: center;
-    justify-content: center;
-    width: auto;
   }
 
   .hero.is-exiting .hero__right-col {
-    transform: translate(-50%, 14px);
-  }
-
-  .hero__prism-cta {
-    height: 40px;
-    padding: 0 23px;
-    font-size: 12.5px;
+    transform: translateY(14px);
   }
 
   .hud-bottombar {
@@ -1237,16 +1242,13 @@ html[data-theme="night"] .hud-social__link:hover {
     display: none;
   }
 
-  .hud-copyright {
-    font-size: 10.5px;
-  }
-
   .hud-social {
     gap: 10px;
   }
 
+  .hud-copyright,
   .hud-social__link {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 
@@ -1284,13 +1286,17 @@ html[data-theme="night"] .hud-social__link:hover {
     gap: 5px;
   }
 
-  .hud-status__text {
-    font-size: 10px;
+  .hud-brand {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+
+  .hud-status {
+    padding: 0 9px;
   }
 
   .hud-contact {
     padding: 0 9px;
-    font-size: 10.5px;
   }
 
   .hud-bottom-left {
@@ -1298,23 +1304,33 @@ html[data-theme="night"] .hud-social__link:hover {
   }
 
   .hud-copyright {
-    font-size: 10px;
-    max-width: none;
+    /* Two even lines keep the footer at a readable 12px */
+    max-width: 17ch;
+    line-height: 1.3;
+    white-space: normal;
+    text-wrap: balance;
   }
 
-  .hud-social {
-    gap: 8px;
-  }
+}
 
-  .hud-social__link {
-    font-size: 10px;
+/* Narrowest phones: keep brand, status and contact on one row */
+@media (max-width: 389px) {
+  .hud-contact svg {
+    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hud-status__dot::after,
+  .hero__prism-cta__optics::after,
   .prism-flare {
     animation: none !important;
+  }
+
+  .hero__prism-cta,
+  .hero__prism-cta__arrow,
+  .hud-pill::after {
+    transition: none;
   }
 
   .hero__mask-line,
