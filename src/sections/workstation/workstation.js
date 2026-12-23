@@ -87,9 +87,27 @@ function cubicBezier(x1, y1, x2, y2) {
 
 const easeEnterMonitor = cubicBezier(0.13, 0.99, 0, 1);
 
-const DUR_ENTER_MONITOR = 1.6;
+const DUR_ENTER_MONITOR = 2.0;
 const DUR_LEFT_MONITOR = 1.0;
 const DUR_IDLE_DESK = 1.0;
+// The enter curve has a long flat tail: past this point the remaining travel is under 0.1px
+const ENTER_SETTLED = 1 - 2e-5;
+
+// Desk view: the camera trucks parallel to the cursor. The focal point leads and the body follows.
+const DESK_UNITS_PER_PX = SCREEN_SPEC.height / 1024;
+const DESK_FOCAL_DAMP = 0.05;
+const DESK_POS_DAMP = 0.025;
+const DESK_MAX_VIEW_W = 1920;
+const DESK_MAX_VIEW_H = 1080;
+
+// Hover traversal
+const EXIT_DELAY_MS = 150;
+const EXIT_PAD = 10;
+const HOVER_FRESH_MS = 250;
+const HOLD_RELEASE_PX = 160;
+
+/** Per-frame damping factor authored at 60fps, corrected for the real frame time. */
+const damp = (factor, dt) => 1 - Math.pow(1 - factor, dt * 60);
 
 export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   const webglMount = stageEl.querySelector('#ws-webgl');
@@ -111,7 +129,6 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   let macOS = null;
   let screenObj = null;
   let screenEl = null;
-  let viewBtn = null;
   let docked = false;
   let lastDpr = window.devicePixelRatio || 1;
   let pmremEnv = null;
@@ -146,18 +163,28 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   const diveStartChairPos = new THREE.Vector3();
   let diveStartChairRotY = 0;
 
-  // Cursor position for idle/desk camera parallax
+  // Cursor position for idle/desk camera parallax and hover traversal
   const mouse = {
     x: window.innerWidth * 0.5,
     y: window.innerHeight * 0.5,
     seen: false,
+    hovers: false, // the last pointer was a mouse or pen, not a finger
+    movedAt: 0,
   };
 
-  // Damped DeskKeyframe vectors (0.05 focal, 0.025 pos)
-  const deskTargetFoc = BASE_DESK_TARGET.clone();
-  const deskTargetPos = BASE_DESK_TARGET.clone().add(BASE_DESK_OFFSET);
-  // IdleKeyframe cursor parallax vectors (smooth shift on cursor movement alone)
+  const hover = {
+    outsideSince: 0, // when the cursor left the focused display, 0 while it is inside
+    pressed: false, // a press that began on the display (window drag, selection, slider) locks focus
+    hold: null, // focus requested by a control outside the display: cursor position at that moment
+    suspended: false, // Escape pulled back while the cursor was still on the display
+  };
+
+  // Damped cursor offsets for the desk view (focal point, camera body) and the idle overview
+  const deskFocal = { x: 0, y: 0 };
+  const deskBody = { x: 0, y: 0 };
   const idleParallax = { x: 0, y: 0 };
+  const livePos = new THREE.Vector3();
+  const liveTarget = new THREE.Vector3();
 
   const startTime = performance.now();
   let lastFrame = startTime;
@@ -293,6 +320,26 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     };
   }
 
+  /** True when the point is on the display as currently projected, perspective included. */
+  function isPointOnDisplay(clientX, clientY) {
+    const { quad } = getScreenViewportRect();
+    return quad.every((a, i) => {
+      const b = quad[(i + 1) % 4];
+      return (b.x - a.x) * (clientY - a.y) - (b.y - a.y) * (clientX - a.x) >= 0;
+    });
+  }
+
+  /** True when the point is on the display at its focused size, whatever the camera is doing. */
+  function isPointInFocusRect(clientX, clientY) {
+    const r = computeFocusRect(window.innerWidth, window.innerHeight);
+    return (
+      clientX >= r.left - EXIT_PAD &&
+      clientX <= r.left + r.width + EXIT_PAD &&
+      clientY >= r.top - EXIT_PAD &&
+      clientY <= r.top + r.height + EXIT_PAD
+    );
+  }
+
   function isPointInsideScreen(clientX, clientY, pad = 18) {
     const r = getScreenViewportRect();
     return (
@@ -368,7 +415,6 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
 
     hudEl?.classList.toggle('is-visible', hudVisible && !showMobileOS);
     hudEl?.classList.toggle('is-focused', state === 'monitor');
-    if (viewBtn) viewBtn.textContent = state === 'monitor' ? 'Desk View' : 'Focus Screen';
     wakePill?.classList.toggle('is-hidden', !isIdle || !hudVisible);
 
     const enable3DMacPointer = stageActive && !isIdle && !macMountedInMobile;
@@ -416,7 +462,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   function transitionTo(nextState, instant = false, opts = {}) {
     if (!mounted) return;
     if (nextState !== 'idle' && nextState !== 'desk' && nextState !== 'monitor') return;
-    if (!instant && state === nextState && !transitioning) return;
+    if (!instant && state === nextState) return;
 
     const prevState = state;
     state = nextState;
@@ -426,8 +472,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       transitioning = false;
       curPos.copy(activePose.pos);
       curTarget.copy(activePose.target);
-      deskTargetPos.copy(activePose.pos);
-      deskTargetFoc.copy(activePose.target);
+      deskFocal.x = deskFocal.y = deskBody.x = deskBody.y = 0;
       chair.position.copy(activePose.chairPos);
       chair.rotation.y = activePose.chairRotY;
       syncMobileMount(true);
@@ -446,11 +491,11 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     if (opts.duration != null) {
       transDur = opts.duration;
     } else if (nextState === 'monitor') {
-      transDur = DUR_ENTER_MONITOR; // 2000ms
+      transDur = DUR_ENTER_MONITOR;
     } else if (prevState === 'monitor') {
-      transDur = DUR_LEFT_MONITOR;  // 1000ms
+      transDur = DUR_LEFT_MONITOR;
     } else {
-      transDur = DUR_IDLE_DESK;     // 1000ms
+      transDur = DUR_IDLE_DESK;
     }
 
     transEase = opts.ease || (nextState === 'monitor' ? easeEnterMonitor : easeQuintInOut);
@@ -475,16 +520,81 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     return isEventOverMonitor(e) || isPointInsideScreen(e.clientX, e.clientY, getScreenViewportRect().width * 0.035);
   }
 
-  // Parallax + fluid satin pointer feed
+  function resetHover() {
+    hover.outsideSince = 0;
+    hover.pressed = false;
+    hover.hold = null;
+    hover.suspended = false;
+  }
+
+  /** Focus requested away from the display: stay focused until the cursor visits it or clearly roams off. */
+  function focusAndHold() {
+    if (!stageActive || isMobileViewport()) return;
+    hover.outsideSince = 0;
+    hover.suspended = false;
+    hover.hold = { x: mouse.x, y: mouse.y };
+    transitionTo('monitor');
+  }
+
+  /**
+   * Hover traversal, driven only by real cursor coordinates. Embedded apps swallow pointer events, and a
+   * silent pointer keeps its last known position on the display, so hovering them never reads as leaving.
+   */
+  function updateHover(now) {
+    if (!mouse.seen || !mouse.hovers || isMobileViewport()) return;
+
+    if (state === 'monitor') {
+      if (hover.pressed || isPointInFocusRect(mouse.x, mouse.y)) {
+        hover.outsideSince = 0;
+        if (!hover.pressed) hover.hold = null;
+        return;
+      }
+      if (hover.hold) {
+        if (Math.hypot(mouse.x - hover.hold.x, mouse.y - hover.hold.y) < HOLD_RELEASE_PX) return;
+        hover.hold = null;
+      }
+      if (!hover.outsideSince) hover.outsideSince = now;
+      else if (now - hover.outsideSince >= EXIT_DELAY_MS) {
+        hover.outsideSince = 0;
+        transitionTo('desk');
+      }
+      return;
+    }
+
+    // The display can drift under a resting cursor, so only a moving one focuses it
+    if (now - mouse.movedAt > HOVER_FRESH_MS || (state === 'idle' && transitioning)) return;
+    const onDisplay = isPointOnDisplay(mouse.x, mouse.y);
+    if (!onDisplay) hover.suspended = false;
+    else if (!hover.suspended) transitionTo('monitor');
+  }
+
+  // Parallax + hover traversal + fluid satin pointer feed
   const onPointerMove = (e) => {
-    const isTouch = e.pointerType === 'touch';
     satinDome?.setPointerClient(e.clientX, e.clientY, false);
 
-    if (isTouch) return;
+    mouse.hovers = e.pointerType !== 'touch';
+    if (!mouse.hovers) return;
 
     mouse.x = e.clientX;
     mouse.y = e.clientY;
     mouse.seen = true;
+    mouse.movedAt = performance.now();
+    if (!e.buttons) hover.pressed = false;
+  };
+
+  // Crossing straight into an embedded app reports this and then no further moves
+  const onScreenPointerOver = (e) => {
+    if (e.target.tagName === 'IFRAME') onPointerMove(e);
+  };
+
+  // Capture phase: some controls inside the OS stop propagation
+  const onPressStart = (e) => {
+    mouse.hovers = e.pointerType !== 'touch';
+    hover.pressed = mouse.hovers && screenEl.contains(e.target);
+  };
+
+  const onPressEnd = () => {
+    hover.pressed = false;
   };
 
   const onPointerLeave = (e) => {
@@ -509,7 +619,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     satinDome?.clearPointer();
   };
 
-  // Clicking the display focuses it; clicking the studio pulls back, then toggles desk <-> idle.
+  // Hover drives desk <-> monitor. Clicks cover touch, and toggle desk <-> idle on the studio backdrop.
   const onPointerDown = (e) => {
     if (!stageActive) return;
     if (
@@ -553,16 +663,56 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       return;
     }
     if (e.key === 'Escape') {
-      if (state === 'monitor') transitionTo(isMobileViewport() ? 'idle' : 'desk');
+      if (state === 'monitor') {
+        hover.suspended = true;
+        transitionTo(isMobileViewport() ? 'idle' : 'desk');
+      }
       else if (state === 'desk') transitionTo('idle');
     }
   };
+
+  /** Cursor tracking runs in every view, so a glide always lands on a pose that is already in motion. */
+  function updateLivePose(dt, elapsed) {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    const mx = mouse.seen ? mouse.x - w * 0.5 : 0;
+    const my = mouse.seen ? h * 0.5 - mouse.y : 0;
+
+    const wantX = mx * Math.min(1, DESK_MAX_VIEW_W / w) * DESK_UNITS_PER_PX;
+    const wantY = my * Math.min(1, DESK_MAX_VIEW_H / h) * DESK_UNITS_PER_PX;
+    const kFocal = damp(DESK_FOCAL_DAMP, dt);
+    const kBody = damp(DESK_POS_DAMP, dt);
+    deskFocal.x += (wantX - deskFocal.x) * kFocal;
+    deskFocal.y += (wantY - deskFocal.y) * kFocal;
+    deskBody.x += (wantX - deskBody.x) * kBody;
+    deskBody.y += (wantY - deskBody.y) * kBody;
+
+    const mobile = isMobileViewport();
+    const kIdle = mobile ? 0 : damp(0.04, dt);
+    idleParallax.x += (mx / (w * 0.5) - idleParallax.x) * kIdle;
+    idleParallax.y += (my / (h * 0.5) - idleParallax.y) * kIdle;
+
+    livePos.copy(activePose.pos);
+    liveTarget.copy(activePose.target);
+    if (state === 'desk') {
+      livePos.x += deskBody.x;
+      livePos.y += deskBody.y;
+      liveTarget.x += deskFocal.x;
+      liveTarget.y += deskFocal.y;
+    } else if (state === 'idle') {
+      // Gentle drift + cursor parallax
+      livePos.x += Math.sin(0.08 * (elapsed + 19)) * (mobile ? 0.14 : 0.24) + idleParallax.x * 0.72;
+      livePos.y += Math.sin(0.22 * (elapsed + 1)) * 0.07 + idleParallax.y * 0.26;
+      liveTarget.x += idleParallax.x * 0.24;
+      liveTarget.y += idleParallax.y * 0.12;
+    }
+  }
 
   function tick(now) {
     if (!running || disposed) return;
     raf = requestAnimationFrame(tick);
 
-    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
     const elapsed = (now - startTime) * 0.001;
 
@@ -570,61 +720,25 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     if ((window.devicePixelRatio || 1) !== lastDpr) resize();
 
     if (stageActive) {
-      const w = Math.max(1, window.innerWidth);
-      const h = Math.max(1, window.innerHeight);
-      const nx = mouse.seen ? (mouse.x - w * 0.5) / (w * 0.5) : 0;
-      const ny = mouse.seen ? -(mouse.y - h * 0.5) / (h * 0.5) : 0;
+      updateHover(performance.now());
+      updateLivePose(dt, elapsed);
 
       if (transitioning) {
         transElapsed += dt;
         const p = Math.min(1, transElapsed / Math.max(0.05, transDur));
-        const e = transEase(p);
-        curPos.lerpVectors(startPos, activePose.pos, e);
-        curTarget.lerpVectors(startTarget, activePose.target, e);
+        let e = transEase(p);
+        if (p >= 1 || (state === 'monitor' && e >= ENTER_SETTLED)) {
+          e = 1;
+          transitioning = false;
+        }
+        curPos.lerpVectors(startPos, livePos, e);
+        curTarget.lerpVectors(startTarget, liveTarget, e);
         chair.position.lerpVectors(startChairPos, activePose.chairPos, e);
         chair.rotation.y = startChairRotY + (activePose.chairRotY - startChairRotY) * e;
-        if (p >= 1) {
-          transitioning = false;
-          syncDock();
-          if (state === 'desk') {
-            deskTargetPos.copy(curPos);
-            deskTargetFoc.copy(curTarget);
-          }
-        }
-      } else if (state === 'idle') {
-        // Idle gentle drift + responsive cursor-driven parallax
-        const swayScale = isMobileViewport() ? 0.14 : 0.24;
-        const pEase = isMobileViewport() ? 0 : 0.04;
-        idleParallax.x += (nx - idleParallax.x) * pEase;
-        idleParallax.y += (ny - idleParallax.y) * pEase;
-
-        curPos.x = activePose.pos.x + Math.sin(0.08 * (elapsed + 19)) * swayScale + idleParallax.x * 0.72;
-        curPos.y = activePose.pos.y + Math.sin(0.22 * (elapsed + 1)) * 0.07 + idleParallax.y * 0.26;
-        curPos.z = activePose.pos.z;
-        curTarget.x = activePose.target.x + idleParallax.x * 0.24;
-        curTarget.y = activePose.target.y + idleParallax.y * 0.12;
-        curTarget.z = activePose.target.z;
-      } else if (state === 'desk') {
-        // Desk keyframe damping formula (0.05 focal, 0.025 pos)
-        const basePos = activePose.pos;
-        const baseFoc = activePose.target;
-        const wantFocX = baseFoc.x + nx * 0.28;
-        const wantFocY = baseFoc.y + ny * 0.16;
-        const wantPosX = basePos.x + nx * 0.62;
-        const wantPosY = basePos.y + ny * 0.28;
-
-        deskTargetFoc.x += 0.05 * (wantFocX - deskTargetFoc.x);
-        deskTargetFoc.y += 0.05 * (wantFocY - deskTargetFoc.y);
-        deskTargetFoc.z += 0.05 * (baseFoc.z - deskTargetFoc.z);
-        deskTargetPos.x += 0.025 * (wantPosX - deskTargetPos.x);
-        deskTargetPos.y += 0.025 * (wantPosY - deskTargetPos.y);
-        deskTargetPos.z = basePos.z;
-
-        curTarget.copy(deskTargetFoc);
-        curPos.copy(deskTargetPos);
+        if (!transitioning) syncDock();
       } else {
-        curPos.copy(activePose.pos);
-        curTarget.copy(activePose.target);
+        curPos.copy(livePos);
+        curTarget.copy(liveTarget);
       }
       renderOnce(elapsed);
     }
@@ -643,10 +757,9 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
 
     activePose = computeCameraPose(state, w / h);
     if (stageActive && !transitioning) {
-      curPos.copy(activePose.pos);
-      curTarget.copy(activePose.target);
-      deskTargetPos.copy(activePose.pos);
-      deskTargetFoc.copy(activePose.target);
+      updateLivePose(0, (performance.now() - startTime) * 0.001);
+      curPos.copy(livePos);
+      curTarget.copy(liveTarget);
     }
     syncMobileMount(true);
     syncDock();
@@ -748,20 +861,9 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
 
       wakePill?.addEventListener('click', (e) => {
         e.stopPropagation();
-        transitionTo('monitor');
+        if (isMobileViewport()) transitionTo('monitor');
+        else focusAndHold();
       });
-
-      if (introBtn) {
-        viewBtn = document.createElement('button');
-        viewBtn.type = 'button';
-        viewBtn.id = 'ws-view-btn';
-        viewBtn.className = 'ws-intro-btn ws-view-btn';
-        introBtn.after(viewBtn);
-        viewBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (stageActive) transitionTo(state === 'monitor' ? 'desk' : 'monitor');
-        });
-      }
 
       introBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -773,6 +875,10 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       window.addEventListener('touchstart', onTouchStart, { passive: true });
       window.addEventListener('touchmove', onTouchMove, { passive: true });
       window.addEventListener('touchend', onTouchEnd, { passive: true });
+      screenEl.addEventListener('pointerover', onScreenPointerOver, { passive: true });
+      window.addEventListener('pointerdown', onPressStart, true);
+      window.addEventListener('pointerup', onPressEnd, true);
+      window.addEventListener('pointercancel', onPressEnd, true);
       window.addEventListener('pointerdown', onPointerDown);
       window.addEventListener('keydown', onKeyDown);
 
@@ -846,10 +952,10 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     setStageActive(active) {
       stageActive = Boolean(active);
       hudVisible = stageActive;
+      resetHover();
       if (stageActive) {
         activePose = computeCameraPose(state, window.innerWidth / window.innerHeight);
-        deskTargetPos.copy(activePose.pos);
-        deskTargetFoc.copy(activePose.target);
+        deskFocal.x = deskFocal.y = deskBody.x = deskBody.y = 0;
         if (state === 'monitor') {
           curPos.copy(activePose.pos);
           curTarget.copy(activePose.target);
@@ -916,6 +1022,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
 
     openApp(appId) {
       macOS?.openApp(appId);
+      focusAndHold();
       if (!macMountedInMobile) renderOnce();
       return macOS?.getOpenApps() ?? [];
     },
@@ -946,6 +1053,9 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('pointerdown', onPressStart, true);
+      window.removeEventListener('pointerup', onPressEnd, true);
+      window.removeEventListener('pointercancel', onPressEnd, true);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
       satinDome?.dispose();
