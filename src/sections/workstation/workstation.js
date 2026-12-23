@@ -10,8 +10,6 @@ const isMobileViewport = () => window.innerWidth < MOBILE_BREAKPOINT;
 
 const BASE_IDLE_OFFSET = new THREE.Vector3(-2.60, 1.26, 3.12);
 const BASE_IDLE_TARGET = new THREE.Vector3(0, 0.90, 0);
-const BASE_DESK_OFFSET = new THREE.Vector3(0, 0.17, 2.28);
-const BASE_DESK_TARGET = new THREE.Vector3(0, 1.12, -0.04);
 
 const SCREEN_Z = -0.04 + SCREEN_SPEC.frontZ;
 
@@ -89,16 +87,18 @@ const easeEnterMonitor = cubicBezier(0.13, 0.99, 0, 1);
 
 const DUR_ENTER_MONITOR = 2.0;
 const DUR_LEFT_MONITOR = 1.0;
-const DUR_IDLE_DESK = 1.0;
 // The enter curve has a long flat tail: past this point the remaining travel is under 0.1px
 const ENTER_SETTLED = 1 - 2e-5;
 
-// Desk view: the camera trucks parallel to the cursor. The focal point leads and the body follows.
-const DESK_UNITS_PER_PX = SCREEN_SPEC.height / 1024;
-const DESK_FOCAL_DAMP = 0.05;
-const DESK_POS_DAMP = 0.025;
-const DESK_MAX_VIEW_W = 1920;
-const DESK_MAX_VIEW_H = 1080;
+// Resting overview: the camera orbits the desk with the cursor. The focal point leads and the body follows.
+const FOCAL_DAMP = 0.05;
+const BODY_DAMP = 0.025;
+const ORBIT_YAW = 0.16;
+const ORBIT_PITCH = 0.06;
+const ORBIT_LEAD = 0.12;
+// Easing back as the orbit widens keeps the chair casters and desk legs inside the frame
+const ORBIT_PULLBACK = 0.08;
+const softAbs = (v) => Math.sqrt(v * v + 0.01) - 0.1;
 
 // Hover traversal
 const EXIT_DELAY_MS = 150;
@@ -148,7 +148,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
 
   let transitioning = false;
   let transElapsed = 0;
-  let transDur = DUR_IDLE_DESK;
+  let transDur = DUR_LEFT_MONITOR;
   let transEase = easeQuintInOut;
 
   let activePose = null;
@@ -164,7 +164,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   const diveStartChairPos = new THREE.Vector3();
   let diveStartChairRotY = 0;
 
-  // Cursor position for idle/desk camera parallax and hover traversal
+  // Cursor position for overview camera parallax and hover traversal
   const mouse = {
     x: window.innerWidth * 0.5,
     y: window.innerHeight * 0.5,
@@ -182,12 +182,13 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   };
   let enterFocused = false; // the Hero control in use opens an app, so the entry lands on the display
 
-  // Damped cursor offsets for the desk view (focal point, camera body) and the idle overview
-  const deskFocal = { x: 0, y: 0 };
-  const deskBody = { x: 0, y: 0 };
-  const idleParallax = { x: 0, y: 0 };
+  // Damped, normalized cursor offsets for the overview (focal point, camera body)
+  const focal = { x: 0 };
+  const body = { x: 0, y: 0 };
+  let landedAt = 0; // the overview drift starts from rest at each landing
   const livePos = new THREE.Vector3();
   const liveTarget = new THREE.Vector3();
+  const orbit = new THREE.Spherical();
 
   const startTime = performance.now();
   let lastFrame = startTime;
@@ -238,17 +239,6 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
         target,
         chairPos: new THREE.Vector3(0.08, 0, 0.88),
         chairRotY: 0.14,
-      };
-    }
-
-    if (viewState === 'desk') {
-      const scale = safeAspect < 1.38 ? Math.min(2.2, 1.38 / safeAspect) : 1.0;
-      const offset = BASE_DESK_OFFSET.clone().multiplyScalar(scale);
-      return {
-        pos: BASE_DESK_TARGET.clone().add(offset),
-        target: BASE_DESK_TARGET.clone(),
-        chairPos: new THREE.Vector3(1.05, 0, 1.85),
-        chairRotY: -0.62,
       };
     }
 
@@ -462,12 +452,11 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     if (!macMountedInMobile && !docked) cssRenderer.render(cssScene, camera);
   }
 
-  function transitionTo(nextState, instant = false, opts = {}) {
+  function transitionTo(nextState, instant = false) {
     if (!mounted) return;
-    if (nextState !== 'idle' && nextState !== 'desk' && nextState !== 'monitor') return;
+    if (nextState !== 'idle' && nextState !== 'monitor') return;
     if (!instant && state === nextState) return;
 
-    const prevState = state;
     state = nextState;
     activePose = computeCameraPose(state, window.innerWidth / window.innerHeight);
 
@@ -475,7 +464,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       transitioning = false;
       curPos.copy(activePose.pos);
       curTarget.copy(activePose.target);
-      deskFocal.x = deskFocal.y = deskBody.x = deskBody.y = 0;
+      focal.x = body.x = body.y = 0;
       chair.position.copy(activePose.chairPos);
       chair.rotation.y = activePose.chairRotY;
       syncMobileMount(true);
@@ -491,17 +480,8 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     transitioning = true;
     transElapsed = 0;
 
-    if (opts.duration != null) {
-      transDur = opts.duration;
-    } else if (nextState === 'monitor') {
-      transDur = DUR_ENTER_MONITOR;
-    } else if (prevState === 'monitor') {
-      transDur = DUR_LEFT_MONITOR;
-    } else {
-      transDur = DUR_IDLE_DESK;
-    }
-
-    transEase = opts.ease || (nextState === 'monitor' ? easeEnterMonitor : easeQuintInOut);
+    transDur = nextState === 'monitor' ? DUR_ENTER_MONITOR : DUR_LEFT_MONITOR;
+    transEase = nextState === 'monitor' ? easeEnterMonitor : easeQuintInOut;
     startPos.copy(curPos);
     startTarget.copy(curTarget);
     startChairPos.copy(chair.position);
@@ -565,13 +545,13 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       if (!hover.outsideSince) hover.outsideSince = now;
       else if (now - hover.outsideSince >= EXIT_DELAY_MS) {
         hover.outsideSince = 0;
-        transitionTo('desk');
+        transitionTo('idle');
       }
       return;
     }
 
     // The display can drift under a resting cursor, so only a moving one focuses it
-    if (now - mouse.movedAt > HOVER_FRESH_MS || (state === 'idle' && transitioning)) return;
+    if (now - mouse.movedAt > HOVER_FRESH_MS) return;
     const onDisplay = isPointOnDisplay(mouse.x, mouse.y);
     if (!onDisplay) hover.suspended = false;
     else if (!hover.suspended) transitionTo('monitor');
@@ -633,7 +613,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     satinDome?.clearPointer();
   };
 
-  // Hover drives desk <-> monitor. Clicks cover touch, and toggle desk <-> idle on the studio backdrop.
+  // Hover drives overview <-> monitor. Clicks do the same for touch, and never leave the overview.
   const onPointerDown = (e) => {
     if (!stageActive) return;
     if (
@@ -652,17 +632,8 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       return;
     }
 
-    if (overScreen) {
-      if (state !== 'monitor') {
-        transitionTo('monitor', false, { duration: DUR_ENTER_MONITOR, ease: easeEnterMonitor });
-      }
-    } else if (state === 'idle') {
-      transitionTo('desk', false, { duration: DUR_IDLE_DESK, ease: easeQuintInOut });
-    } else if (state === 'desk') {
-      transitionTo('idle', false, { duration: DUR_IDLE_DESK, ease: easeQuintInOut });
-    } else if (state === 'monitor' && !isEventOverIMac(e)) {
-      transitionTo('desk', false, { duration: DUR_LEFT_MONITOR, ease: easeQuintInOut });
-    }
+    if (overScreen) transitionTo('monitor');
+    else if (state === 'monitor' && !isEventOverIMac(e)) transitionTo('idle');
   };
 
   const onKeyDown = (e) => {
@@ -676,12 +647,9 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       if (e.key === 'Escape') active?.blur?.();
       return;
     }
-    if (e.key === 'Escape') {
-      if (state === 'monitor') {
-        hover.suspended = true;
-        transitionTo(isMobileViewport() ? 'idle' : 'desk');
-      }
-      else if (state === 'desk') transitionTo('idle');
+    if (e.key === 'Escape' && state === 'monitor') {
+      hover.suspended = true;
+      transitionTo('idle');
     }
   };
 
@@ -693,33 +661,29 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     const mx = tracking ? mouse.x - w * 0.5 : 0;
     const my = tracking ? h * 0.5 - mouse.y : 0;
 
-    const wantX = mx * Math.min(1, DESK_MAX_VIEW_W / w) * DESK_UNITS_PER_PX;
-    const wantY = my * Math.min(1, DESK_MAX_VIEW_H / h) * DESK_UNITS_PER_PX;
-    const kFocal = damp(DESK_FOCAL_DAMP, dt);
-    const kBody = damp(DESK_POS_DAMP, dt);
-    deskFocal.x += (wantX - deskFocal.x) * kFocal;
-    deskFocal.y += (wantY - deskFocal.y) * kFocal;
-    deskBody.x += (wantX - deskBody.x) * kBody;
-    deskBody.y += (wantY - deskBody.y) * kBody;
-
     const mobile = isMobileViewport();
-    const kIdle = mobile ? 0 : damp(0.04, dt);
-    idleParallax.x += (mx / (w * 0.5) - idleParallax.x) * kIdle;
-    idleParallax.y += (my / (h * 0.5) - idleParallax.y) * kIdle;
+    const wantX = mobile ? 0 : mx / (w * 0.5);
+    const wantY = mobile ? 0 : my / (h * 0.5);
+    const kFocal = damp(FOCAL_DAMP, dt);
+    const kBody = damp(BODY_DAMP, dt);
+    focal.x += (wantX - focal.x) * kFocal;
+    body.x += (wantX - body.x) * kBody;
+    body.y += (wantY - body.y) * kBody;
 
     livePos.copy(activePose.pos);
     liveTarget.copy(activePose.target);
-    if (state === 'desk') {
-      livePos.x += deskBody.x;
-      livePos.y += deskBody.y;
-      liveTarget.x += deskFocal.x;
-      liveTarget.y += deskFocal.y;
-    } else if (state === 'idle') {
-      // Gentle drift + cursor parallax
-      livePos.x += Math.sin(0.08 * (elapsed + 19)) * (mobile ? 0.14 : 0.24) + idleParallax.x * 0.72;
-      livePos.y += Math.sin(0.22 * (elapsed + 1)) * 0.07 + idleParallax.y * 0.26;
-      liveTarget.x += idleParallax.x * 0.24;
-      liveTarget.y += idleParallax.y * 0.12;
+    if (state === 'idle') {
+      // Gentle drift + cursor orbit, in fractions of the full cursor range
+      const drift = elapsed - landedAt;
+      const yaw = body.x + Math.sin(0.08 * drift) * (mobile ? 0.18 : 0.3);
+      const pitch = body.y + Math.sin(0.22 * drift) * 0.2;
+      orbit.setFromVector3(livePos.sub(liveTarget));
+      orbit.theta += yaw * ORBIT_YAW;
+      orbit.phi -= pitch * ORBIT_PITCH;
+      orbit.radius *= 1 + (softAbs(yaw) + softAbs(pitch)) * ORBIT_PULLBACK;
+      liveTarget.x += Math.cos(orbit.theta) * focal.x * ORBIT_LEAD;
+      liveTarget.z -= Math.sin(orbit.theta) * focal.x * ORBIT_LEAD;
+      livePos.setFromSpherical(orbit).add(liveTarget);
     }
   }
 
@@ -770,8 +734,6 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     satinDome?.resize(renderer, w, h);
     layoutScreen();
 
-    // Phones have no desk view: the OS is the native full-bleed layout there
-    if (stageActive && state === 'desk' && isMobileViewport()) state = 'monitor';
     activePose = computeCameraPose(state, w / h);
     if (stageActive && !transitioning) {
       updateLivePose(0, (performance.now() - startTime) * 0.001);
@@ -849,10 +811,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       ({ chair, updateProps } = buildIMacDeskScene(scene));
 
       macOS = createBlueMacOS({
-        onSwitchToDesk: () => {
-          if (isMobileViewport()) transitionTo('idle');
-          else transitionTo('desk');
-        },
+        onSwitchToDesk: () => transitionTo('idle'),
         onScreenInteract: () => {
           if (stageActive && state !== 'monitor' && !isMobileViewport()) {
             transitionTo('monitor');
@@ -910,7 +869,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       hudVisible = false;
       transitioning = false;
       mountMacIn3D();
-      state = enterFocused || isMobileViewport() ? 'monitor' : 'desk';
+      state = enterFocused || isMobileViewport() ? 'monitor' : 'idle';
       enterFocused = false;
       syncDock();
       activePose = computeCameraPose(state, window.innerWidth / window.innerHeight);
@@ -974,8 +933,9 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       resetHover();
       if (stageActive && mouse.seen) hover.arrival = { x: mouse.x, y: mouse.y };
       if (stageActive) {
+        landedAt = (performance.now() - startTime) * 0.001;
         activePose = computeCameraPose(state, window.innerWidth / window.innerHeight);
-        deskFocal.x = deskFocal.y = deskBody.x = deskBody.y = 0;
+        focal.x = body.x = body.y = 0;
         if (state === 'monitor') {
           curPos.copy(activePose.pos);
           curTarget.copy(activePose.target);
