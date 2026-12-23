@@ -10,6 +10,9 @@ export const SCREEN_SPEC = {
   cssHeight: 720,
 };
 
+// Bezel margins around the display, as fractions of the display height
+export const IMAC_FACE = { top: 0.057, bottom: 0.0491 };
+
 /* ---------- Procedural Local PBR Micro-Textures (Zero External Assets) ---------- */
 
 function makeBrushedAluminumMaps() {

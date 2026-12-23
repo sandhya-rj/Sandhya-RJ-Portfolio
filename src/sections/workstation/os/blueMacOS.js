@@ -334,6 +334,8 @@ function isolateInputEvents(el) {
 export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   const root = document.createElement('div');
   root.className = 'macos';
+  // Layout zoom (not a transform), so text is rasterized natively at the display's real size
+  let displayScale = 1;
   root.dataset.wallpaper = '0';
 
   const desktopIcons = ['about', 'projects', 'trash', 'messages'];
@@ -1210,8 +1212,8 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       const move = (ev) => {
         const maxL = Math.max(0, root.clientWidth - Math.min(spec.w, 260));
         const maxT = Math.max(30, root.clientHeight - 100);
-        win.style.left = `${Math.max(0, Math.min(maxL, ol + (ev.clientX - sx)))}px`;
-        win.style.top = `${Math.max(30, Math.min(maxT, ot + (ev.clientY - sy)))}px`;
+        win.style.left = `${Math.max(0, Math.min(maxL, ol + (ev.clientX - sx) / displayScale))}px`;
+        win.style.top = `${Math.max(30, Math.min(maxT, ot + (ev.clientY - sy) / displayScale))}px`;
       };
       const up = () => {
         root.classList.remove('is-dragging-win');
@@ -1315,8 +1317,9 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   root.addEventListener('contextmenu', (e) => {
     if (e.target.closest('.macos__win')) return;
     e.preventDefault();
-    ctxEl.style.left = `${Math.min(root.clientWidth - 196, e.offsetX)}px`;
-    ctxEl.style.top = `${Math.min(root.clientHeight - 160, e.offsetY)}px`;
+    const box = root.parentElement.getBoundingClientRect();
+    ctxEl.style.left = `${Math.min(root.clientWidth - 196, (e.clientX - box.left) / displayScale)}px`;
+    ctxEl.style.top = `${Math.min(root.clientHeight - 160, (e.clientY - box.top) / displayScale)}px`;
     ctxEl.classList.add('is-open');
   });
 
@@ -1345,6 +1348,10 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     runTerminal(cmd) {
       const win = openApp('terminal');
       win?.__runCmd?.(cmd);
+    },
+    setDisplayScale(scale) {
+      displayScale = scale > 0 ? scale : 1;
+      root.style.zoom = displayScale === 1 ? '' : String(displayScale);
     },
     setMobileMode(mobile) {
       root.classList.toggle('is-mobile', Boolean(mobile));
