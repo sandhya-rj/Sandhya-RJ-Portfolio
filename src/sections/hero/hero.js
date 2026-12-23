@@ -1,5 +1,6 @@
 import { createFlutedBg } from './flutedBg.js';
 import { createAvatarHead } from './avatarHead.js';
+import { createGlassOptics } from './glassOptics.js';
 
 const RESUME_PDF_URL = null;
 const RESUME_TOAST_MESSAGE = 'Resume PDF uploading soon — explore builds inside Workstation';
@@ -148,8 +149,12 @@ export function initHero(
       const r = btn.getBoundingClientRect();
       const dx = ((e.clientX - (r.left + r.width / 2)) / (r.width / 2)) * mx;
       const dy = ((e.clientY - (r.top + r.height / 2)) / (r.height / 2)) * my;
-      btn.style.setProperty('--mag-x', `${dx.toFixed(2)}px`);
-      btn.style.setProperty('--mag-y', `${dy.toFixed(2)}px`);
+      // Whole device pixels only, so the label stays sharp while it moves
+      const dpr = window.devicePixelRatio || 1;
+      const snap = (v) => `${(Math.round(v * dpr) / dpr).toFixed(3)}px`;
+      btn.style.setProperty('--mag-x', snap(dx));
+      btn.style.setProperty('--mag-y', snap(dy));
+      btn.style.setProperty('--lift', snap(2));
     });
     btn.addEventListener('pointerleave', () => {
       btn.style.setProperty('--mag-x', '0px');
@@ -157,7 +162,9 @@ export function initHero(
     });
   };
 
-  bindMagnetic(workstationBtn, 4, 3);
+  bindMagnetic(workstationBtn, 3, 1);
+
+  const glass = createGlassOptics(heroEl, workstationBtn, { reducedMotion });
 
   // Ice-blue optical prism caustic reflection triggered from exact pointer/click point
   const bindPrismReflection = (el, { subtle = false } = {}) => {
@@ -323,6 +330,7 @@ export function initHero(
       clearTimeout(thoughtTimer);
       clearTimeout(toastTimer);
       clearInterval(clockTimer);
+      glass.dispose();
       fluted.dispose();
       avatar.dispose();
     },
