@@ -1,11 +1,10 @@
 /**
- * Clear refractive glass capsules, drawn into the fluted backdrop's WebGL pass.
+ * Clear glass capsules, drawn into the fluted backdrop's WebGL pass.
  *
  * Every pill is a bevelled 3D capsule mesh fitted to its DOM control each frame.
- * The backdrop behind it is copied to a texture, then refracted per pixel:
- *   Snell refraction through the bevel, offset by the glass thickness
- *   a slightly higher IOR for green and blue (dispersion)
- *   Schlick Fresnel over neutral white softboxes
+ * The backdrop passes straight through, pixel for pixel, so the flutes never bend.
+ * All of the depth comes from light on the bevelled surface:
+ *   Schlick Fresnel over neutral white softboxes, using the bevel's own normals
  * The material has no colour of its own. Anything blue is the backdrop.
  */
 
@@ -46,8 +45,6 @@ const VERTEX_SHADER = /* glsl */ `
   }
 `;
 
-const SAMPLES = 6;
-
 const FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
@@ -57,9 +54,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec2 uHalf;
   uniform float uBevel;
   uniform float uDepth;
-  uniform float uThickness;
   uniform float uIor;
-  uniform float uDispersion;
   uniform float uDome;
   uniform float uSpecular;
   uniform vec2 uTilt;
@@ -72,17 +67,6 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
   vec3 toDisplay(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
-
-  vec3 behind(vec2 offsetPx) {
-    vec2 uv = (gl_FragCoord.xy + offsetPx * uDpr) / uRes;
-    return toLinear(texture2D(uBackdrop, clamp(uv, 0.001, 0.999)).rgb);
-  }
-
-  // Where the ray leaves the back of the glass, relative to where it entered
-  vec2 exitOffset(vec3 n, float ior, float thickness) {
-    vec3 ray = refract(vec3(0.0, 0.0, -1.0), n, 1.0 / ior);
-    return ray.xy / max(-ray.z, 0.2) * thickness;
-  }
 
   // A rectangular white light facing the origin. half.x runs along z.
   float softbox(vec3 r, vec3 pos, vec2 halfSize) {
@@ -112,22 +96,13 @@ const FRAGMENT_SHADER = /* glsl */ `
     u = min(u, 0.985);
     vec2 dir = normalize(vDir + vec2(1e-5));
     vec3 n = vec3(dir * u * (uDepth / uBevel), sqrt(1.0 - u * u));
-    // The face is very slightly domed, which magnifies what sits behind it
+    // The face is very slightly domed, so the highlights roll across it
     n.xy += vLocal / uHalf * uDome * (1.0 - u);
     n = normalize(n);
     n = normalize(vec3(n.xy + uTilt * n.z, n.z));
 
-    // Stratified along the thickness, jittered to hide the sample steps
-    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    vec3 through = vec3(0.0);
-    for (int i = 0; i < ${SAMPLES}; i++) {
-      float f = (float(i) + jitter) / ${SAMPLES}.0;
-      float depth = uThickness * (1.0 + 0.1 * f);
-      through.r += behind(exitOffset(n, uIor, depth)).r;
-      through.g += behind(exitOffset(n, uIor * (1.0 + uDispersion * f), depth)).g;
-      through.b += behind(exitOffset(n, uIor * (1.0 + 2.0 * uDispersion * f), depth)).b;
-    }
-    through /= ${SAMPLES}.0;
+    // Same pixel, no offset: the backdrop is seen through the glass undistorted
+    vec3 through = toLinear(texture2D(uBackdrop, gl_FragCoord.xy / uRes).rgb);
 
     // Arctic Night is neutral smoked crystal: absorbs all channels equally
     through *= mix(1.0, 0.18, uTheme);
@@ -144,18 +119,18 @@ const FRAGMENT_SHADER = /* glsl */ `
 
 // Physical constants shared by every pill
 const IOR = 1.5;
-const DISPERSION = 0.33;
 const SPECULAR = 0.8;
 
 // Same material, two castings. Lengths are CSS px.
 const CASTING = {
-  primary: { bevel: 17, depth: 19, thickness: 52, dome: 0.62 },
-  secondary: { bevel: 9, depth: 8, thickness: 26, dome: 0.42 },
+  primary: { bevel: 17, depth: 19, dome: 0.62 },
+  secondary: { bevel: 9, depth: 8, dome: 0.42 },
 };
 
 const CAP_STEPS = 40;
 const BEVEL_STEPS = 14;
 const TILT_MAX = 0.13;
+const COPY_PAD_PX = 8; // room for the antialiased skirt and the tilt
 const TILT_REACH_PX = 170; // the primary pill starts to follow the pointer this far out
 
 function buildCapsule() {
@@ -312,9 +287,9 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
         textureH = canvas.height;
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, textureW, textureH, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
       }
-      // Copy only what each pill can see, and all of it before any glass is drawn
-      visible.forEach(({ state, cx, cy, hw, hh }) => {
-        const pad = state.casting.thickness * 1.5;
+      // Copy only what sits behind each pill, and all of it before any glass is drawn
+      visible.forEach(({ cx, cy, hw, hh }) => {
+        const pad = COPY_PAD_PX;
         const x0 = Math.max(0, Math.floor((cx - hw - pad) * dpr));
         const x1 = Math.min(textureW, Math.ceil((cx + hw + pad) * dpr));
         const y0 = Math.max(0, Math.floor((height - cy - hh - pad) * dpr));
@@ -337,18 +312,16 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
       gl.uniform1f(loc.uTheme, theme);
       gl.uniform1f(loc.uOpacity, opacity);
       gl.uniform1f(loc.uIor, IOR);
-      gl.uniform1f(loc.uDispersion, DISPERSION);
       gl.uniform1f(loc.uSpecular, SPECULAR);
 
       visible.forEach(({ state, cx, cy, hw, hh }) => {
-        const { bevel, depth, thickness, dome } = state.casting;
+        const { bevel, depth, dome } = state.casting;
         // Hover raises the glass, a press sinks it back towards the backdrop
         const lift = 1 + state.hover * 0.12 - state.press * 0.34;
         gl.uniform2f(loc.uCenter, cx, cy);
         gl.uniform2f(loc.uHalf, hw, hh);
         gl.uniform1f(loc.uBevel, Math.min(bevel, hh - 1));
         gl.uniform1f(loc.uDepth, depth * lift);
-        gl.uniform1f(loc.uThickness, thickness * lift);
         gl.uniform1f(loc.uDome, dome);
         gl.uniform2f(loc.uTilt, state.tilt[0], state.tilt[1]);
         gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
