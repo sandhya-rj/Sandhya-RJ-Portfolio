@@ -105,6 +105,7 @@ const EXIT_DELAY_MS = 150;
 const EXIT_PAD = 10;
 const HOVER_FRESH_MS = 250;
 const HOLD_RELEASE_PX = 160;
+const ARRIVAL_MOVE_PX = 10;
 
 /** Per-frame damping factor authored at 60fps, corrected for the real frame time. */
 const damp = (factor, dt) => 1 - Math.pow(1 - factor, dt * 60);
@@ -177,7 +178,9 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     pressed: false, // a press that began on the display (window drag, selection, slider) locks focus
     hold: null, // focus requested by a control outside the display: cursor position at that moment
     suspended: false, // Escape pulled back while the cursor was still on the display
+    arrival: null, // where the cursor rested on landing: it drives nothing until it moves away from there
   };
+  let enterFocused = false; // the Hero control in use opens an app, so the entry lands on the display
 
   // Damped cursor offsets for the desk view (focal point, camera body) and the idle overview
   const deskFocal = { x: 0, y: 0 };
@@ -525,6 +528,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     hover.pressed = false;
     hover.hold = null;
     hover.suspended = false;
+    hover.arrival = null;
   }
 
   /** Focus requested away from the display: stay focused until the cursor visits it or clearly roams off. */
@@ -542,6 +546,11 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
    */
   function updateHover(now) {
     if (!mouse.seen || !mouse.hovers || isMobileViewport()) return;
+
+    if (hover.arrival) {
+      if (Math.hypot(mouse.x - hover.arrival.x, mouse.y - hover.arrival.y) <= ARRIVAL_MOVE_PX) return;
+      hover.arrival = null;
+    }
 
     if (state === 'monitor') {
       if (hover.pressed || isPointInFocusRect(mouse.x, mouse.y)) {
@@ -591,6 +600,11 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   const onPressStart = (e) => {
     mouse.hovers = e.pointerType !== 'touch';
     hover.pressed = mouse.hovers && screenEl.contains(e.target);
+  };
+
+  // Capture phase, so this is known before the Hero control starts the entry flight
+  const onEntryClick = (e) => {
+    if (!stageActive) enterFocused = Boolean(e.target.closest?.('[data-nav="projects"]'));
   };
 
   const onPressEnd = () => {
@@ -675,8 +689,9 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   function updateLivePose(dt, elapsed) {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
-    const mx = mouse.seen ? mouse.x - w * 0.5 : 0;
-    const my = mouse.seen ? h * 0.5 - mouse.y : 0;
+    const tracking = mouse.seen && !hover.arrival;
+    const mx = tracking ? mouse.x - w * 0.5 : 0;
+    const my = tracking ? h * 0.5 - mouse.y : 0;
 
     const wantX = mx * Math.min(1, DESK_MAX_VIEW_W / w) * DESK_UNITS_PER_PX;
     const wantY = my * Math.min(1, DESK_MAX_VIEW_H / h) * DESK_UNITS_PER_PX;
@@ -755,6 +770,8 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     satinDome?.resize(renderer, w, h);
     layoutScreen();
 
+    // Phones have no desk view: the OS is the native full-bleed layout there
+    if (stageActive && state === 'desk' && isMobileViewport()) state = 'monitor';
     activePose = computeCameraPose(state, w / h);
     if (stageActive && !transitioning) {
       updateLivePose(0, (performance.now() - startTime) * 0.001);
@@ -876,6 +893,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       window.addEventListener('touchmove', onTouchMove, { passive: true });
       window.addEventListener('touchend', onTouchEnd, { passive: true });
       screenEl.addEventListener('pointerover', onScreenPointerOver, { passive: true });
+      window.addEventListener('click', onEntryClick, true);
       window.addEventListener('pointerdown', onPressStart, true);
       window.addEventListener('pointerup', onPressEnd, true);
       window.addEventListener('pointercancel', onPressEnd, true);
@@ -892,7 +910,8 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       hudVisible = false;
       transitioning = false;
       mountMacIn3D();
-      state = 'monitor';
+      state = enterFocused || isMobileViewport() ? 'monitor' : 'desk';
+      enterFocused = false;
       syncDock();
       activePose = computeCameraPose(state, window.innerWidth / window.innerHeight);
       updateUI();
@@ -905,12 +924,12 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       const e = easeQuintInOut(Math.min(1, t / 0.88));
       const aspect = window.innerWidth / window.innerHeight;
       const lock = computeHeroLockPose(aspect);
-      const focus = computeCameraPose('monitor', aspect);
+      const landing = computeCameraPose(state, aspect);
 
-      curPos.lerpVectors(lock.pos, focus.pos, e);
-      curTarget.lerpVectors(lock.target, focus.target, e);
-      chair.position.lerpVectors(lock.chairPos, focus.chairPos, e);
-      chair.rotation.y = lock.chairRotY + (focus.chairRotY - lock.chairRotY) * e;
+      curPos.lerpVectors(lock.pos, landing.pos, e);
+      curTarget.lerpVectors(lock.target, landing.target, e);
+      chair.position.lerpVectors(lock.chairPos, landing.chairPos, e);
+      chair.rotation.y = lock.chairRotY + (landing.chairRotY - lock.chairRotY) * e;
 
       const elapsed = (performance.now() - startTime) * 0.001;
       updateProps(elapsed);
@@ -953,6 +972,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       stageActive = Boolean(active);
       hudVisible = stageActive;
       resetHover();
+      if (stageActive && mouse.seen) hover.arrival = { x: mouse.x, y: mouse.y };
       if (stageActive) {
         activePose = computeCameraPose(state, window.innerWidth / window.innerHeight);
         deskFocal.x = deskFocal.y = deskBody.x = deskBody.y = 0;
@@ -1053,6 +1073,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('click', onEntryClick, true);
       window.removeEventListener('pointerdown', onPressStart, true);
       window.removeEventListener('pointerup', onPressEnd, true);
       window.removeEventListener('pointercancel', onPressEnd, true);
