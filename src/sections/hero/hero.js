@@ -1,6 +1,5 @@
 import { createFlutedBg } from './flutedBg.js';
 import { createAvatarHead } from './avatarHead.js';
-import { createGlassOptics } from './glassOptics.js';
 
 const RESUME_PDF_URL = null;
 const RESUME_TOAST_MESSAGE = 'Resume PDF uploading soon — explore builds inside Workstation';
@@ -96,7 +95,13 @@ export function initHero(
     }, 4500);
   };
 
-  const fluted = createFlutedBg(flutedCanvas, { initialTheme: isNight ? 1 : 0 });
+  const fluted = createFlutedBg(flutedCanvas, {
+    initialTheme: isNight ? 1 : 0,
+    pills: [
+      { el: workstationBtn, primary: true },
+      ...Array.from(heroEl.querySelectorAll('.hud-pill, .hero__theme-btn'), (el) => ({ el })),
+    ],
+  });
   const avatar = createAvatarHead(avatarCanvas, {
     initialTheme: isNight ? 1 : 0,
     onThought: showThought,
@@ -144,7 +149,7 @@ export function initHero(
 
   // Subtle magnetic pointer follow on primary CTA
   const bindMagnetic = (btn, mx = 5, my = 4) => {
-    if (!btn) return;
+    if (!btn || reducedMotion) return;
     btn.addEventListener('pointermove', (e) => {
       const r = btn.getBoundingClientRect();
       const dx = ((e.clientX - (r.left + r.width / 2)) / (r.width / 2)) * mx;
@@ -163,54 +168,6 @@ export function initHero(
   };
 
   bindMagnetic(workstationBtn, 3, 1);
-
-  const glass = createGlassOptics(heroEl, workstationBtn, { reducedMotion });
-
-  // Ice-blue optical prism caustic reflection triggered from exact pointer/click point
-  const bindPrismReflection = (el, { subtle = false } = {}) => {
-    if (!el) return;
-    let flare = el.querySelector('.prism-flare');
-    if (!flare) {
-      flare = document.createElement('span');
-      flare.className = subtle ? 'prism-flare prism-flare--subtle' : 'prism-flare';
-      flare.setAttribute('aria-hidden', 'true');
-      el.appendChild(flare);
-    }
-
-    let clearTimer = 0;
-    const trigger = (clientX, clientY) => {
-      if (reducedMotion) return;
-      const r = el.getBoundingClientRect();
-      const px = typeof clientX === 'number' && r.width
-        ? Math.max(0, Math.min(r.width, clientX - r.left))
-        : r.width * 0.5;
-      const py = typeof clientY === 'number' && r.height
-        ? Math.max(0, Math.min(r.height, clientY - r.top))
-        : r.height * 0.5;
-
-      el.style.setProperty('--px', `${px.toFixed(1)}px`);
-      el.style.setProperty('--py', `${py.toFixed(1)}px`);
-      el.classList.remove('is-prism-bursting');
-      void flare.offsetWidth;
-      el.classList.add('is-prism-bursting');
-
-      clearTimeout(clearTimer);
-      clearTimer = window.setTimeout(() => {
-        el.classList.remove('is-prism-bursting');
-      }, 500);
-    };
-
-    el.addEventListener('pointerdown', (e) => {
-      trigger(e.clientX, e.clientY);
-    });
-    el.addEventListener('click', (e) => {
-      if (e.detail === 0) trigger();
-    });
-  };
-
-  bindPrismReflection(workstationBtn, { subtle: false });
-  bindPrismReflection(contactBtn, { subtle: true });
-  navItems.forEach((btn) => bindPrismReflection(btn, { subtle: true }));
 
   // Top-left standalone brand mark returns cleanly to Hero
   brandLink?.addEventListener('click', (e) => {
@@ -275,6 +232,7 @@ export function initHero(
     heroEl.classList.remove('is-exiting', 'is-entered');
     void heroEl.offsetWidth;
     requestAnimationFrame(() => heroEl.classList.add('is-entered'));
+    fluted.setGlassVisible(true);
   };
 
   const api = {
@@ -307,6 +265,8 @@ export function initHero(
     returnHome,
     triggerPullbackBeat() {
       heroEl.classList.add('is-exiting');
+      // The glass lives in the visual layer, so it has to leave with its labels
+      fluted.setGlassVisible(false);
       avatar.setHoverMood('playful');
       setTimeout(() => avatar.setHoverMood(null), 650);
     },
@@ -330,7 +290,6 @@ export function initHero(
       clearTimeout(thoughtTimer);
       clearTimeout(toastTimer);
       clearInterval(clockTimer);
-      glass.dispose();
       fluted.dispose();
       avatar.dispose();
     },

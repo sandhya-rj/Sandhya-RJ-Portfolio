@@ -1,3 +1,5 @@
+import { createGlassPills } from './glassPills.js';
+
 /**
  * Ice-Blue Fluted Vertical-Rib Glass WebGL Shader
  * Ported optical architecture: 30 cylindrical lenses, cubic refraction bend,
@@ -115,10 +117,11 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
+export function createFlutedBg(canvas, { initialTheme = 0, pills = [] } = {}) {
   let gl = null;
   let program = null;
   let buffer = null;
+  let glass = null;
   let ro = null;
   let raf = 0;
   let running = false;
@@ -158,14 +161,17 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
     if (reducedMotion) draw(0);
   }
 
-  function draw(elapsedSec) {
+  function draw(elapsedSec, dt = 0) {
     if (!gl || !program) return;
     gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.uniform1f(uTimeLoc, elapsedSec);
     gl.uniform2f(uResLoc, canvas.width, canvas.height);
     gl.uniform2f(uMouseLoc, mouse[0], mouse[1]);
     gl.uniform1f(uThemeLoc, currentTheme);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    glass?.draw(currentTheme, dt);
   }
 
   function loop(now) {
@@ -184,7 +190,7 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
     currentTheme += (targetTheme - currentTheme) * tEase;
     if (Math.abs(targetTheme - currentTheme) < 0.001) currentTheme = targetTheme;
 
-    draw((now - startTime) / 1000);
+    draw((now - startTime) / 1000, dt);
   }
 
   return {
@@ -192,6 +198,7 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
       gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
       if (!gl) {
         canvas.style.background = initialTheme > 0.5 ? '#030914' : '#c3e0fc';
+        canvas.closest('.hero')?.classList.add('has-no-webgl');
         return;
       }
 
@@ -208,6 +215,7 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
       program = gl.createProgram();
       gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX_SHADER));
       gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
+      gl.bindAttribLocation(program, 0, 'aPos');
       gl.linkProgram(program);
       gl.useProgram(program);
 
@@ -215,9 +223,9 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 
-      const aPos = gl.getAttribLocation(program, 'aPos');
-      gl.enableVertexAttribArray(aPos);
-      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(0);
+
+      glass = createGlassPills(gl, pills, { reducedMotion });
 
       uTimeLoc = gl.getUniformLocation(program, 'uTime');
       uResLoc = gl.getUniformLocation(program, 'uRes');
@@ -232,10 +240,12 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
         window.addEventListener('pointermove', onPointerMove, { passive: true });
       }
       draw(0);
+      // Without a loop, late webfonts would leave the glass at the old label sizes
+      if (reducedMotion) document.fonts?.ready.then(() => draw(0));
     },
     setTheme(val, instant = false) {
       targetTheme = Math.max(0, Math.min(1, val));
-      if (instant) {
+      if (instant || reducedMotion) {
         currentTheme = targetTheme;
         draw((performance.now() - startTime) / 1000);
       }
@@ -251,6 +261,10 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
       lastFrame = performance.now();
       raf = requestAnimationFrame(loop);
     },
+    setGlassVisible(visible) {
+      glass?.setVisible(visible);
+      if (reducedMotion) draw(0);
+    },
     isRunning() {
       return running;
     },
@@ -259,6 +273,8 @@ export function createFlutedBg(canvas, { initialTheme = 0 } = {}) {
       this.pause();
       ro?.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
+      glass?.dispose();
+      glass = null;
       if (gl && program) gl.deleteProgram(program);
       if (gl && buffer) gl.deleteBuffer(buffer);
       gl = null;
