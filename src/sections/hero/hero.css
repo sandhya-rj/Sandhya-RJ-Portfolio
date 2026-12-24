@@ -288,9 +288,9 @@ html[data-theme="night"] .hero__thought::after {
   white-space: nowrap;
 }
 
-.hud-pill > :not(.touch-field),
+.hud-pill > :not(.prism-layer),
 .hero__theme-btn > svg,
-.hero__cta > :not(.touch-field) {
+.hero__cta > :not(.prism-layer) {
   position: relative;
   z-index: 10;
 }

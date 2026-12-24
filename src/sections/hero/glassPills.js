@@ -144,7 +144,7 @@ const CASTING = {
 
 const CAP_STEPS = 40;
 const BEVEL_STEPS = 14;
-export const TILT_MAX = 0.13;
+const TILT_MAX = 0.13;
 const COPY_PAD_PX = 8; // room for the antialiased skirt and the tilt
 const TILT_REACH_PX = 170; // the primary pill starts to follow the pointer this far out
 
@@ -304,8 +304,8 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
     }
     state.tilt[0] += (tx - state.tilt[0]) * ease;
     state.tilt[1] += (ty - state.tilt[1]) * ease;
-    const pressed = state.primary && state.el.matches(':active') ? 1 : 0;
-    const hovered = state.primary && pointer && state.el.matches(':hover') ? 1 : 0;
+    const pressed = state.el.matches(':active') ? 1 : 0;
+    const hovered = pointer && state.el.matches(':hover') ? 1 : 0;
     state.press += (pressed - state.press) * Math.min(1, ease * 2);
     state.hover += (hovered - state.hover) * ease;
   }
