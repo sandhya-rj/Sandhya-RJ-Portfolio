@@ -101,9 +101,7 @@ export function initHero(
     ...Array.from(heroEl.querySelectorAll('.hud-pill, .hero__theme-btn'), (el) => ({ el })),
   ];
   const fluted = createFlutedBg(flutedCanvas, { initialTheme: isNight ? 1 : 0, pills });
-  const prismLayers = pills
-    .map(({ el, primary }) => attachLiquidGlass(el, { primary, getTheme: () => (isNight ? 1 : 0) }))
-    .filter(Boolean);
+  const bubbles = pills.map(({ el }) => attachLiquidGlass(el)).filter(Boolean);
   const avatar = createAvatarHead(avatarCanvas, {
     initialTheme: isNight ? 1 : 0,
     onThought: showThought,
@@ -161,7 +159,6 @@ export function initHero(
       const snap = (v) => `${(Math.round(v * dpr) / dpr).toFixed(3)}px`;
       btn.style.setProperty('--mag-x', snap(dx));
       btn.style.setProperty('--mag-y', snap(dy));
-      btn.style.setProperty('--lift', snap(2));
     });
     btn.addEventListener('pointerleave', () => {
       btn.style.setProperty('--mag-x', '0px');
@@ -292,7 +289,7 @@ export function initHero(
       clearTimeout(thoughtTimer);
       clearTimeout(toastTimer);
       clearInterval(clockTimer);
-      prismLayers.forEach((layer) => layer.dispose());
+      bubbles.forEach((bubble) => bubble.dispose());
       fluted.dispose();
       avatar.dispose();
     },
@@ -305,7 +302,7 @@ export function initHero(
     triggerHeadClick: () => api.triggerHeadClick(),
     getExpressions: () => api.getExpressions(),
     returnHome: () => api.returnHome(),
-    getPrismLayers: () => prismLayers.map((layer) => layer.getState()),
+    getBubbles: () => bubbles.map((bubble) => bubble.getState()),
   };
 
   return api;

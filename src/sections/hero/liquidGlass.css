@@ -1,26 +1,137 @@
-/* Shared by every glass pill. The prism layer sits above the glass and below the label. */
+/* Shared by every glass pill. Bottom to top: cast glass (1), bubble light (2), label (10). */
 .is-liquid-glass {
+  --swell: 1.035;
+  --rim-top: inset 0 2px 3px rgba(255, 255, 255, 0.95);
+  --rim-bottom: inset 0 -3px 7px rgba(255, 255, 255, 0.72);
+  --rim-line: inset 0 0 0 1px rgba(255, 255, 255, 0.75);
+  --dome: 0.88;
+  --bounce: 0.42;
+  --smoke: transparent;
   isolation: isolate;
   -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1.38, 0.36, 1),
+    box-shadow 320ms var(--ease-out),
+    opacity 320ms var(--ease-out),
+    color var(--theme-transition);
 }
 
-.prism-layer {
+/* Wide multi-link pill: a smaller swell keeps the layout calm */
+.hud-nav.is-liquid-glass {
+  --swell: 1.022;
+}
+
+/* Neutral smoked glass by night. The deeper smoke keeps light ink readable when a bright
+   shaft follows the pointer behind the pill. */
+html[data-theme="night"] .hero .is-liquid-glass {
+  --rim-top: inset 0 1.5px 2.5px rgba(255, 255, 255, 0.62);
+  --rim-bottom: inset 0 -2px 5px rgba(255, 255, 255, 0.26);
+  --rim-line: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+  --dome: 0.24;
+  --bounce: 0.10;
+  --smoke: rgba(0, 0, 0, 0.56);
+}
+
+.is-liquid-glass.is-awake {
+  transform: translate(var(--mag-x, 0px), calc(var(--mag-y, 0px) - 1.5px)) scale(var(--swell));
+  box-shadow:
+    0 20px 34px -14px rgba(0, 0, 0, 0.32),
+    0 7px 14px -8px rgba(0, 0, 0, 0.16);
+}
+
+/* Declared after hover so a press always wins */
+.is-liquid-glass:active {
+  --rim-top: inset 0 1px 1.5px rgba(255, 255, 255, 0.95);
+  --rim-bottom: inset 0 -1.5px 3px rgba(255, 255, 255, 0.72);
+  transform: translate(var(--mag-x, 0px), 0.5px) scale(0.97);
+  box-shadow: 0 5px 10px -6px rgba(0, 0, 0, 0.36);
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
+}
+
+/* A squished pill shrinks away from the pointer: keep the release on the control, so no click is lost */
+.is-liquid-glass.is-awake::after,
+.is-liquid-glass:active::after,
+.hud-nav__item::after {
+  content: "";
   position: absolute;
-  z-index: 2;
+  inset: 0 0 -4px;
+  border-radius: inherit;
+}
+
+/* Each nav link owns half the gap beside it, so the swell never leaves a dead spot under the
+   pointer. A pressed link stays on top until release. */
+.hud-nav__item::after {
+  inset: -4px calc(clamp(2px, 0.2vw, 4px) / -2);
+}
+
+.hud-nav > .hud-nav__item:active {
+  z-index: 11;
+}
+
+.is-liquid-glass:active::after,
+.hud-nav__item:active::after {
+  inset: -5px -9px;
+}
+
+.glass-layer {
+  position: absolute;
   inset: 0;
-  border-radius: 9999px;
-  overflow: hidden;
+  border-radius: inherit;
   pointer-events: none;
 }
 
-.prism-layer canvas {
+/* Room for the antialiased rim of the cast glass */
+.glass-cast {
+  z-index: 1;
+  inset: -8px;
+}
+
+.glass-cast canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* Pills that also cast their own glass need room for its antialiased rim */
-.prism-layer.has-glass {
-  inset: -8px;
-  border-radius: 0;
+/* Meniscus rim and lower bounce light: white only, clear through the middle */
+.glass-bubble {
+  z-index: 2;
+  overflow: hidden;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 46% 34% at 50% 104%, rgba(255, 255, 255, var(--bounce)), transparent),
+    var(--smoke);
+  box-shadow: var(--rim-top), var(--rim-bottom), var(--rim-line);
+  transition: opacity 260ms var(--ease-out), box-shadow 120ms ease-out;
+}
+
+/* Overhead studio light, rolling over the upper curve after the pointer */
+.glass-bubble::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--mx, 0.5) * 100%);
+  top: calc(var(--my, 0.5) * 24% - 2%);
+  width: max(46%, 40px);
+  height: 92%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 255, 255, var(--dome)),
+    rgba(255, 255, 255, calc(var(--dome) * 0.45)) 40%,
+    rgba(255, 255, 255, 0)
+  );
+}
+
+.is-awake > .glass-bubble,
+.is-liquid-glass:active > .glass-bubble {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-liquid-glass,
+  .is-liquid-glass.is-awake,
+  .is-liquid-glass:active {
+    transform: none;
+    transition: opacity 320ms ease;
+  }
 }
