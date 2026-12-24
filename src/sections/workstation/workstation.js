@@ -4,6 +4,7 @@ import { createSatinInfinityDome } from './scene/satinDome.js';
 import { buildStudioEnvironment } from './scene/studioEnv.js';
 import { buildIMacDeskScene, SCREEN_SPEC, IMAC_FACE } from './scene/imacDesk.js';
 import { createBlueMacOS } from './os/blueMacOS.js';
+import { attachLiquidGlass } from '../hero/liquidGlassButton.js';
 
 const MOBILE_BREAKPOINT = 900;
 const isMobileViewport = () => window.innerWidth < MOBILE_BREAKPOINT;
@@ -139,6 +140,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   let running = false;
   let raf = 0;
   let clockTimer = 0;
+  let hudGlass = [];
   let mobileCrossfadeTimer = null;
 
   let state = 'monitor';
@@ -835,6 +837,11 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       chair.rotation.y = lock.chairRotY;
       renderOnce();
 
+      hudGlass = [
+        attachLiquidGlass(wakePill, { primary: true, glass: true }),
+        attachLiquidGlass(introBtn, { glass: true }),
+      ].filter(Boolean);
+
       wakePill?.addEventListener('click', (e) => {
         e.stopPropagation();
         if (isMobileViewport()) transitionTo('monitor');
@@ -1027,6 +1034,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       disposed = true;
       this.pause();
       clearInterval(clockTimer);
+      hudGlass.forEach((pill) => pill.dispose());
       clearTimeout(mobileCrossfadeTimer);
       window.removeEventListener('pointermove', onPointerMove);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);

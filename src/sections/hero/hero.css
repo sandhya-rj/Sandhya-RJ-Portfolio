@@ -12,8 +12,6 @@
   height: 100dvh;
   overflow: hidden;
   isolation: isolate;
-  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   /* One left rail for the brand, headline, copy and theme button */
   --hero-pad-x: clamp(32px, 4vw, 64px);
   --hero-pad-y: clamp(20px, 2.2vw, 38px);
@@ -26,7 +24,6 @@
 
   /* Studio Ice: pure black on clear glass, no shadows of any kind behind type */
   --ink: #000000;
-  --hud-nav-hover-bg: rgba(255, 255, 255, 0.20);
 }
 
 /* Form controls reset text-rendering in the UA sheet */
@@ -44,7 +41,6 @@ html:not([data-theme="night"]) .hero * {
 html[data-theme="night"] .hero {
   --ink: #f6fbff;
   --night-halo: 0 0 2px rgba(2, 10, 24, 0.95), 0 0 6px rgba(2, 10, 24, 0.90), 0 0 14px rgba(2, 10, 24, 0.80);
-  --hud-nav-hover-bg: rgba(255, 255, 255, 0.12);
 }
 
 html[data-theme="night"] :is(.hud-brand, .hero__name, .hero__thesis, .hud-scroll-cue, .hud-copyright, .hud-social__link) {
@@ -243,10 +239,10 @@ html[data-theme="night"] .hero__thought::after {
   display: inline-flex;
   align-items: center;
   height: var(--hud-pill-h);
-  font-family: var(--font-sans);
-  font-size: 14px;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   line-height: 1;
   text-transform: uppercase;
   text-decoration: none;
@@ -292,9 +288,9 @@ html[data-theme="night"] .hero__thought::after {
   white-space: nowrap;
 }
 
-.hud-pill > *,
+.hud-pill > :not(.touch-field),
 .hero__theme-btn > svg,
-.hero__cta > * {
+.hero__cta > :not(.touch-field) {
   position: relative;
   z-index: 10;
 }
@@ -323,23 +319,10 @@ html[data-theme="night"] .hero__thought::after {
   font-size: 13px;
   font-weight: 400;
   cursor: pointer;
-  transition:
-    background-color 180ms ease,
-    transform 140ms var(--ease-out);
 }
 
-.hud-nav__item:hover {
-  color: var(--ink);
-  background: var(--hud-nav-hover-bg);
-}
-
-.hud-nav__item:active {
-  transform: scale(0.96);
-}
-
-.hud-nav__item.is-active {
-  color: var(--ink);
-  background: var(--hud-nav-hover-bg);
+.hud-nav:active {
+  transform: scale(0.985);
 }
 
 /* Top-Right Pill Cluster */
@@ -450,7 +433,7 @@ html[data-theme="night"] .hud-toast {
 }
 
 .hud-contact:active {
-  transform: scale(0.97);
+  transform: scale(0.985);
 }
 
 .hud-contact svg {
@@ -499,13 +482,14 @@ html[data-theme="night"] .hud-toast {
 
 .hero__name {
   /* Optical: puts the stem of H flush with the I below it */
-  margin: 0 0 0 -0.04em;
+  margin: 0 0 0 -0.017em;
   padding: 0;
-  font-family: var(--font-sans);
-  font-size: clamp(2.35rem, 3.95vw, 4.75rem);
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1.06;
+  font-family: var(--font-display);
+  font-size: clamp(50px, 4.6vw, 72px);
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
   white-space: nowrap;
   color: var(--ink);
   transition: color var(--theme-transition);
@@ -537,7 +521,7 @@ html[data-theme="night"] .hud-toast {
   font-family: var(--font-sans);
   font-size: clamp(14.5px, 1.05vw, 16px);
   font-weight: 400;
-  line-height: 1.52;
+  line-height: 1.54;
   color: var(--ink);
   opacity: 0;
   transform: translateY(12px);
@@ -669,7 +653,7 @@ html[data-theme="night"] .hud-toast {
 }
 
 .hero__theme-btn:active {
-  transform: scale(0.96);
+  transform: scale(0.985);
 }
 
 .hero__theme-btn svg {
@@ -822,7 +806,7 @@ html[data-theme="night"] .icon-sun { display: none; }
 
   .hero__name {
     margin: 20px 0 0;
-    font-size: clamp(2rem, 8vw, 2.85rem);
+    font-size: min(50px, 13.4vw);
   }
 
   .hero__thesis {

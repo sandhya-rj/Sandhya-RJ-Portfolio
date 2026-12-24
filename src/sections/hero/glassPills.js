@@ -48,8 +48,10 @@ const VERTEX_SHADER = /* glsl */ `
 const FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
+  #ifndef OVERLAY
   uniform sampler2D uBackdrop;
   uniform vec2 uRes;
+  #endif
   uniform float uDpr;
   uniform vec2 uHalf;
   uniform float uBevel;
@@ -101,8 +103,14 @@ const FRAGMENT_SHADER = /* glsl */ `
     n = normalize(n);
     n = normalize(vec3(n.xy + uTilt * n.z, n.z));
 
+    #ifdef OVERLAY
+    // Lit against a typical bright backdrop, then solved back into plain light or shade
+    const float REFERENCE = 0.82;
+    vec3 through = toLinear(vec3(REFERENCE));
+    #else
     // Same pixel, no offset: the backdrop is seen through the glass undistorted
     vec3 through = toLinear(texture2D(uBackdrop, gl_FragCoord.xy / uRes).rgb);
+    #endif
 
     // Arctic Night is neutral smoked crystal: absorbs all channels equally
     through *= mix(1.0, 0.18, uTheme);
@@ -113,7 +121,14 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     vec3 col = through * (1.0 - fresnel) + vec3(light * fresnel);
     float edge = clamp(vInset * uDpr + 0.5, 0.0, 1.0);
+    #ifdef OVERLAY
+    float lit = min(toDisplay(col).g, 1.0);
+    float white = max(lit - REFERENCE, 0.0) / (1.0 - REFERENCE);
+    float shade = max(1.0 - lit / REFERENCE, 0.0);
+    gl_FragColor = vec4(vec3(white), max(white, shade)) * edge * uOpacity;
+    #else
     gl_FragColor = vec4(toDisplay(col), edge * uOpacity);
+    #endif
   }
 `;
 
@@ -129,7 +144,7 @@ const CASTING = {
 
 const CAP_STEPS = 40;
 const BEVEL_STEPS = 14;
-const TILT_MAX = 0.13;
+export const TILT_MAX = 0.13;
 const COPY_PAD_PX = 8; // room for the antialiased skirt and the tilt
 const TILT_REACH_PX = 170; // the primary pill starts to follow the pointer this far out
 
@@ -160,25 +175,28 @@ function buildCapsule() {
   return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }
 
-/** `pills`: [{ el, primary }]. Call draw() straight after the backdrop, in the same frame. */
-export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
+/**
+ * The glass itself, independent of where it is drawn. With `overlay` there is no
+ * backdrop to sample: only the light on the glass is written, for a transparent canvas.
+ */
+export function createGlassMaterial(gl, { overlay = false } = {}) {
   const compile = (type, src) => {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, src);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) {
       console.error('Glass shader compile error:', gl.getShaderInfoLog(shader));
     }
     return shader;
   };
   const program = gl.createProgram();
   gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX_SHADER));
-  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, `${overlay ? '#define OVERLAY\n' : ''}${FRAGMENT_SHADER}`));
   gl.bindAttribLocation(program, 0, 'aRing');
   gl.linkProgram(program);
 
   const loc = {};
-  const uniformCount = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+  const uniformCount = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) || 0;
   for (let i = 0; i < uniformCount; i += 1) {
     const { name } = gl.getActiveUniform(program, i);
     loc[name] = gl.getUniformLocation(program, name);
@@ -191,6 +209,52 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
   const indexBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+
+  return {
+    /** Shared state for a run of pills. `view` is in CSS px. */
+    begin({ width, height, dpr, theme, opacity = 1 }) {
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(overlay ? gl.ONE : gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      gl.uniform2f(loc.uView, width, height);
+      if (!overlay) {
+        gl.uniform1i(loc.uBackdrop, 0);
+        gl.uniform2f(loc.uRes, gl.canvas.width, gl.canvas.height);
+      }
+      gl.uniform1f(loc.uDpr, dpr);
+      gl.uniform1f(loc.uTheme, theme);
+      gl.uniform1f(loc.uOpacity, opacity);
+      gl.uniform1f(loc.uIor, IOR);
+      gl.uniform1f(loc.uSpecular, SPECULAR);
+    },
+    pill({ cx, cy, hw, hh, primary = false, hover = 0, press = 0, tilt = [0, 0] }) {
+      const { bevel, depth, dome } = primary ? CASTING.primary : CASTING.secondary;
+      // Hover raises the glass, a press sinks it back towards the backdrop
+      const lift = 1 + hover * 0.12 - press * 0.34;
+      gl.uniform2f(loc.uCenter, cx, cy);
+      gl.uniform2f(loc.uHalf, hw, hh);
+      gl.uniform1f(loc.uBevel, Math.min(bevel, hh - 1));
+      gl.uniform1f(loc.uDepth, depth * lift);
+      gl.uniform1f(loc.uDome, dome);
+      gl.uniform2f(loc.uTilt, tilt[0], tilt[1]);
+      gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
+    },
+    dispose() {
+      gl.deleteProgram(program);
+      gl.deleteBuffer(vertexBuffer);
+      gl.deleteBuffer(indexBuffer);
+    },
+  };
+}
+
+/** `pills`: [{ el, primary }]. Call draw() straight after the backdrop, in the same frame. */
+export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
+  const material = createGlassMaterial(gl);
 
   const backdrop = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, backdrop);
@@ -206,7 +270,6 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
     .map(({ el, primary = false }) => ({
       el,
       primary,
-      casting: primary ? CASTING.primary : CASTING.secondary,
       tilt: [0, 0],
       press: 0,
       hover: 0,
@@ -297,43 +360,16 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
         if (x1 > x0 && y1 > y0) gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x0, y0, x1 - x0, y1 - y0);
       });
 
-      gl.useProgram(program);
-      gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-      gl.uniform1i(loc.uBackdrop, 0);
-      gl.uniform2f(loc.uView, width, height);
-      gl.uniform2f(loc.uRes, textureW, textureH);
-      gl.uniform1f(loc.uDpr, dpr);
-      gl.uniform1f(loc.uTheme, theme);
-      gl.uniform1f(loc.uOpacity, opacity);
-      gl.uniform1f(loc.uIor, IOR);
-      gl.uniform1f(loc.uSpecular, SPECULAR);
-
+      material.begin({ width, height, dpr, theme, opacity });
       visible.forEach(({ state, cx, cy, hw, hh }) => {
-        const { bevel, depth, dome } = state.casting;
-        // Hover raises the glass, a press sinks it back towards the backdrop
-        const lift = 1 + state.hover * 0.12 - state.press * 0.34;
-        gl.uniform2f(loc.uCenter, cx, cy);
-        gl.uniform2f(loc.uHalf, hw, hh);
-        gl.uniform1f(loc.uBevel, Math.min(bevel, hh - 1));
-        gl.uniform1f(loc.uDepth, depth * lift);
-        gl.uniform1f(loc.uDome, dome);
-        gl.uniform2f(loc.uTilt, state.tilt[0], state.tilt[1]);
-        gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
+        material.pill({ cx, cy, hw, hh, primary: state.primary, hover: state.hover, press: state.press, tilt: state.tilt });
       });
       gl.disable(gl.BLEND);
     },
     dispose() {
       window.removeEventListener('pointermove', onMove);
       document.documentElement.removeEventListener('pointerleave', onLeave);
-      gl.deleteProgram(program);
-      gl.deleteBuffer(vertexBuffer);
-      gl.deleteBuffer(indexBuffer);
+      material.dispose();
       gl.deleteTexture(backdrop);
     },
   };

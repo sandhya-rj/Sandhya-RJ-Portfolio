@@ -1,12 +1,14 @@
 :root {
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* One type system: display headlines, interface and body, technical labels */
+  --font-display: "Instrument Serif", "Times New Roman", serif;
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --theme-transition: 600ms var(--ease-out);
 
   /* Default: Studio Ice (uTheme = 0.0) */
   --bg-base: #c3e0fc;
-  --ink: #071426;
+  --ink: #000000;
   --ink-muted: rgba(7, 20, 38, 0.72);
   --ink-subtle: rgba(7, 20, 38, 0.56);
   --glass-bg: rgba(255, 255, 255, 0.48);
@@ -54,6 +56,7 @@ html, body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
   transition: background-color var(--theme-transition), color var(--theme-transition);
   overflow: hidden;
   overscroll-behavior: none;

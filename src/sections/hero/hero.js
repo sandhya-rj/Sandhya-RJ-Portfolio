@@ -1,5 +1,6 @@
 import { createFlutedBg } from './flutedBg.js';
 import { createAvatarHead } from './avatarHead.js';
+import { attachLiquidGlass } from './liquidGlassButton.js';
 
 const RESUME_PDF_URL = null;
 const RESUME_TOAST_MESSAGE = 'Resume PDF uploading soon — explore builds inside Workstation';
@@ -95,13 +96,14 @@ export function initHero(
     }, 4500);
   };
 
-  const fluted = createFlutedBg(flutedCanvas, {
-    initialTheme: isNight ? 1 : 0,
-    pills: [
-      { el: workstationBtn, primary: true },
-      ...Array.from(heroEl.querySelectorAll('.hud-pill, .hero__theme-btn'), (el) => ({ el })),
-    ],
-  });
+  const pills = [
+    { el: workstationBtn, primary: true },
+    ...Array.from(heroEl.querySelectorAll('.hud-pill, .hero__theme-btn'), (el) => ({ el })),
+  ];
+  const fluted = createFlutedBg(flutedCanvas, { initialTheme: isNight ? 1 : 0, pills });
+  const touchFields = pills
+    .map(({ el, primary }) => attachLiquidGlass(el, { primary, getTheme: () => (isNight ? 1 : 0) }))
+    .filter(Boolean);
   const avatar = createAvatarHead(avatarCanvas, {
     initialTheme: isNight ? 1 : 0,
     onThought: showThought,
@@ -290,6 +292,7 @@ export function initHero(
       clearTimeout(thoughtTimer);
       clearTimeout(toastTimer);
       clearInterval(clockTimer);
+      touchFields.forEach((field) => field.dispose());
       fluted.dispose();
       avatar.dispose();
     },
@@ -302,6 +305,7 @@ export function initHero(
     triggerHeadClick: () => api.triggerHeadClick(),
     getExpressions: () => api.getExpressions(),
     returnHome: () => api.returnHome(),
+    getTouchFields: () => touchFields.map((field) => field.getState()),
   };
 
   return api;

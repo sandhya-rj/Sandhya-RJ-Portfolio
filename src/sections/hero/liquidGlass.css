@@ -1,0 +1,26 @@
+/* Shared by every glass pill. The touch layer sits above the glass and below the label. */
+.is-liquid-glass {
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-field {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.touch-field canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Pills that also cast their own glass need room for its antialiased rim */
+.touch-field.has-glass {
+  inset: -8px;
+  border-radius: 0;
+}
