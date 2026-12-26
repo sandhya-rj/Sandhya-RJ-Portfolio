@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /**
  * Workstation camera rig: three views and the glides between them.
  *
- *   idle     the whole desk in three-quarter view, drifting gently on its own. It ignores the cursor.
+ *   idle     the whole desk, swept slowly from one three-quarter side to the other. It ignores the cursor.
  *   desk     in front of the Mac, following the cursor.
  *   monitor  locked onto the display.
  *
@@ -13,19 +13,22 @@ import * as THREE from 'three';
 const DISPLAY_UNITS = { height: 1024, y: 950, z: 255 };
 
 const IDLE = {
-  offset: new THREE.Vector3(-2.6, 1.26, 3.12), // camera relative to the target
+  offset: new THREE.Vector3(-2.6, 1.26, 3.12), // resting three-quarter view, relative to the target
   target: new THREE.Vector3(0, 0.9, 0),
   portraitTargetY: 0.82,
-  // Drift around the target: swing is a fraction of the full orbit angle (radians), rate is radians per second
-  yaw: { swing: 0.3, swingMobile: 0.18, angle: 0.16, rate: 0.08 },
-  pitch: { swing: 0.2, angle: 0.06, rate: 0.22 },
-  pullback: 0.08, // easing back as the drift widens keeps the chair casters and desk legs in frame
+  fullWidthAspect: 1.45, // narrower viewports step back to fit the desk across
+  // Rates are in radians per ms, the lift is a fraction of the sweep's half-width
+  sweepRate: 8e-5,
+  liftRate: 4e-6,
+  liftOffset: 1000,
+  lift: 0.2,
+  minY: 1.1, // clear of the desk top
 };
+// The sweep opens on the resting view's side, already heading across the front of the desk
+const SWEEP_OFFSET = (Math.PI - Math.asin(-IDLE.offset.x / IDLE.offset.z)) / IDLE.sweepRate;
 
 // The cursor offset is in CSS pixels, one rig unit per pixel. The focal point leads and the body follows.
 const DESK = { z: 3700, zPerAspect: 3000, focalDamp: 0.05, bodyDamp: 0.025 };
-
-const softAbs = (v) => Math.sqrt(v * v + 0.01) - 0.1;
 
 const GLIDE_TO_MONITOR_MS = 2000;
 const GLIDE_MS = 1000;
@@ -78,37 +81,42 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
   const goalTarget = new THREE.Vector3();
   const fromPos = new THREE.Vector3();
   const fromTarget = new THREE.Vector3();
-  const orbit = new THREE.Spherical();
 
   let view = 'monitor';
-  let idleSince = performance.now();
+  let idleMs = 0; // counts rendered time, so a stalled frame or a hidden tab never makes the sweep skip ahead
   let glide = null;
 
   function poseIdle(ms) {
-    // Narrow viewports step back along the same direction until the whole desk fits across
     const aspect = Math.max(0.38, Math.min(2.6, window.innerWidth / window.innerHeight || 1.6));
-    const widthScale = aspect < 1.45 ? Math.min(2.55, 1.45 / aspect) : 1;
-    const scale = widthScale * (aspect < 0.8 ? 1.08 : 1);
-    const seconds = ms / 1000;
-    const yawSwing = window.innerWidth < 900 ? IDLE.yaw.swingMobile : IDLE.yaw.swing;
-    const yaw = Math.sin(IDLE.yaw.rate * seconds) * yawSwing;
-    const pitch = Math.sin(IDLE.pitch.rate * seconds) * IDLE.pitch.swing;
+    const narrow = aspect < IDLE.fullWidthAspect;
+    const scale = (narrow ? Math.min(2.55, IDLE.fullWidthAspect / aspect) : 1) * (aspect < 0.8 ? 1.08 : 1);
 
     goalTarget.copy(IDLE.target);
     if (aspect < 0.85) goalTarget.y = IDLE.portraitTargetY;
-
-    orbit.setFromVector3(goalPos.copy(IDLE.offset).multiplyScalar(scale));
-    orbit.theta += yaw * IDLE.yaw.angle;
-    orbit.phi -= pitch * IDLE.pitch.angle;
-    orbit.radius *= 1 + (softAbs(yaw) + softAbs(pitch)) * IDLE.pullback;
-    goalPos.setFromSpherical(orbit).add(goalTarget);
+    goalPos.copy(IDLE.offset).multiplyScalar(scale);
+    if (!isReducedMotion()) {
+      // At either end of the sweep the camera is exactly as far out as in the resting view
+      const radius = Math.hypot(goalPos.x, goalPos.z);
+      const z = radius / Math.SQRT2;
+      goalPos.x = -z * Math.sin(IDLE.sweepRate * (ms + SWEEP_OFFSET));
+      goalPos.y += IDLE.lift * z * Math.sin(IDLE.liftRate * (ms + IDLE.liftOffset));
+      goalPos.z = z;
+      // Passing closer across the front would cut the desk off at the sides, so hold the distance there
+      if (narrow) {
+        const hold = radius / Math.hypot(goalPos.x, z);
+        goalPos.x *= hold;
+        goalPos.z *= hold;
+      }
+    }
+    goalPos.add(goalTarget);
+    goalPos.y = Math.max(IDLE.minY, goalPos.y);
   }
 
-  function updateGoal(now) {
+  function updateGoal() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     if (view === 'idle') {
-      poseIdle(isReducedMotion() ? 0 : Math.max(0, now - idleSince));
+      poseIdle(idleMs);
     } else if (view === 'desk') {
       toWorld(goalPos, body.x, body.y, DESK.z + DESK.zPerAspect * (h / w));
       toWorld(goalTarget, focal.x, focal.y, 0);
@@ -132,8 +140,8 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
     body.y += (2 * window.innerHeight - y - body.y) * kBody;
   }
 
-  function settle(now) {
-    updateGoal(now);
+  function settle() {
+    updateGoal();
     position.copy(goalPos);
     target.copy(goalTarget);
   }
@@ -149,16 +157,16 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
       return Boolean(glide);
     },
 
-    /** Restarts the overview drift from its opening angle. */
-    restartIdle(now = performance.now()) {
-      idleSince = now;
+    /** Restarts the overview sweep from its opening angle. */
+    restartIdle() {
+      idleMs = 0;
     },
 
     /** Changes view with no motion. The camera itself only moves when `place` is true. */
     cut(nextView, place = true) {
       view = nextView;
       glide = null;
-      if (place) settle(performance.now());
+      if (place) settle();
     },
 
     /** Interruptible: always starts from the exact current camera. */
@@ -180,12 +188,13 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
 
     /** Advances one frame and returns the glide's eased progress, 1 when the view is settled. */
     update(dt, now = performance.now()) {
+      idleMs += dt * 1000;
       followCursor(dt);
       if (!glide) {
-        settle(now);
+        settle();
         return 1;
       }
-      updateGoal(now);
+      updateGoal();
       const p = Math.min(1, Math.max(0, now - glide.startedAt) / glide.duration);
       let e = glide.ease(p);
       if (p >= 1 || (view === 'monitor' && e >= MONITOR_SETTLED)) {
