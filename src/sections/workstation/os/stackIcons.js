@@ -230,6 +230,105 @@ export const STACK_ICONS = {
     <circle cx="13" cy="13.8" r="1.5" fill="#5EEAD4"/>
     <circle cx="17.8" cy="7.4" r="1.8" fill="#FDE68A"/>
   </svg>`,
+
+  neo4j: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M7.6 15.6 16 8.4M7.6 15.6l9.2 2.6M16 8.4l.8 9.8" stroke="#018BFF" stroke-width="1.5"/>
+    <circle cx="16" cy="7.4" r="4.1" fill="#018BFF"/>
+    <circle cx="6.8" cy="15.4" r="3.5" fill="#0A5F8A"/>
+    <circle cx="17" cy="18.6" r="2.7" fill="#4C8EDA"/>
+  </svg>`,
+
+  vertexai: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 5.2l8 12.6 8-12.6" fill="none" stroke="#4285F4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="4" cy="5.2" r="2" fill="#669DF6"/>
+    <circle cx="20" cy="5.2" r="2" fill="#669DF6"/>
+    <circle cx="12" cy="5.2" r="1.6" fill="#AECBFA"/>
+    <circle cx="12" cy="10.2" r="1.6" fill="#AECBFA"/>
+    <circle cx="12" cy="18.6" r="2.4" fill="#1A5FCC"/>
+  </svg>`,
+
+  pgvector: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <ellipse cx="9.4" cy="5.6" rx="6.4" ry="2.8" fill="#336791"/>
+    <path d="M3 7.6c0 1.6 2.9 2.8 6.4 2.8s6.4-1.2 6.4-2.8v3.2c0 .5-.3 1-.8 1.4l-4.6 4.6-1 .1c-3.5 0-6.4-1.2-6.4-2.8z" fill="#336791"/>
+    <path d="M11.4 20.6l8.4-8.4m-5.2-.4h5.6v5.6" fill="none" stroke="#5B9BD5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  pyspark: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12.6 2.2l2.3 6.2 6.7-.7-4.6 4.9 3.4 5.8-6.5-1.7-4.4 5.1-.4-6.7-6.5-2 6.1-2.9z" fill="none" stroke="#E25A1C" stroke-width="2.1" stroke-linejoin="round"/>
+  </svg>`,
+
+  dbt: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4.4 2.6 12 7l7.6-4.4a1.4 1.4 0 0 1 1.9 1.9L17 12l4.5 7.5a1.4 1.4 0 0 1-1.9 1.9L12 17l-7.6 4.4a1.4 1.4 0 0 1-1.9-1.9L7 12 2.5 4.5a1.4 1.4 0 0 1 1.9-1.9z" fill="#FF694B"/>
+    <circle cx="12" cy="12" r="2.1" fill="#fff"/>
+  </svg>`,
+
+  airflow: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 12C10 7 12 3 17.5 2.6 18.6 6.8 16.6 10.4 12 12z" fill="#017CEE"/>
+    <path d="M12 12c5-2 9 0 9.4 5.5C17.2 18.6 13.6 16.6 12 12z" fill="#00AD46"/>
+    <path d="M12 12c2 5 0 9-5.5 9.4C5.4 17.2 7.4 13.6 12 12z" fill="#E43921"/>
+    <path d="M12 12c-5 2-9 0-9.4-5.5C6.8 5.4 10.4 7.4 12 12z" fill="#00C7D4"/>
+    <circle cx="12" cy="12" r="1.3" fill="#51504F"/>
+  </svg>`,
+
+  bigquery: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <polygon points="22.60,12.00 17.30,21.18 6.70,21.18 1.40,12.00 6.70,2.82 17.30,2.82" fill="#4285F4"/>
+    <circle cx="11.2" cy="11.2" r="4.3" fill="none" stroke="#fff" stroke-width="1.7"/>
+    <path d="M14.5 14.5l3 3" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    <path d="M9.4 11.2v1.6m1.8-3.6v3.9m1.8-2.5v2.2" stroke="#fff" stroke-width="1.1"/>
+  </svg>`,
+
+  gcp: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M7 18.6A4.9 4.9 0 0 1 5.6 9" fill="none" stroke="#FBBC04" stroke-width="3" stroke-linecap="round"/>
+    <path d="M5.8 8.9a6.7 6.7 0 0 1 11-1.5" fill="none" stroke="#EA4335" stroke-width="3" stroke-linecap="round"/>
+    <path d="M17.3 8.2A5.3 5.3 0 0 1 17 18.6h-3.6" fill="none" stroke="#4285F4" stroke-width="3" stroke-linecap="round"/>
+    <path d="M7.2 18.6h5.4" stroke="#34A853" stroke-width="3" stroke-linecap="round"/>
+  </svg>`,
+
+  cloudrun: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <polygon points="22.60,12.00 17.30,21.18 6.70,21.18 1.40,12.00 6.70,2.82 17.30,2.82" fill="#4285F4"/>
+    <path d="M8 7.4l3.6 4.6L8 16.6M12.4 7.4 16 12l-3.6 4.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  kubernetes: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <polygon points="12.00,2.20 19.66,5.89 21.55,14.18 16.25,20.83 7.75,20.83 2.45,14.18 4.34,5.89" fill="#326CE5" stroke="#326CE5" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="12" cy="12" r="4.4" fill="none" stroke="#fff" stroke-width="1.4"/>
+    <path d="M12.00 10.60L12.00 5.00M13.09 11.13L17.47 7.64M13.36 12.31L18.82 13.56M12.61 13.26L15.04 18.31M11.39 13.26L8.96 18.31M10.64 12.31L5.18 13.56M10.91 11.13L6.53 7.64" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>`,
+
+  helm: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="5.6" fill="none" stroke="#0F1689" stroke-width="2"/>
+    <path d="M12.00 4.80L12.00 2.00M18.24 8.40L20.66 7.00M18.24 15.60L20.66 17.00M12.00 19.20L12.00 22.00M5.76 15.60L3.34 17.00M5.76 8.40L3.34 7.00" stroke="#0F1689" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="12" cy="12" r="1.9" fill="#0F1689"/>
+  </svg>`,
+
+  terraform: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M9 7.1l5.6 3.2v6.4L9 13.5z" fill="#7B42BC"/>
+    <path d="M15.4 10.3 21 7.1v6.4l-5.6 3.2z" fill="#5C2D9A"/>
+    <path d="M2.6 3.4l5.6 3.2V13L2.6 9.8zM9 14.6l5.6 3.2v5L9 20.6z" fill="#7B42BC"/>
+  </svg>`,
+
+  sso: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="8" cy="8.8" r="4.6" fill="none" stroke="#F7931E" stroke-width="2.4"/>
+    <path d="M11.4 12.2l8 8m-3.4-3.4 2.4-2.4m-5 -.2 2-2" stroke="#8A8A8A" stroke-width="2.3" stroke-linecap="round"/>
+  </svg>`,
+
+  rbac: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2.2l8.2 3v6.2c0 5-3.4 8.6-8.2 10.4-4.8-1.8-8.2-5.4-8.2-10.4V5.2z" fill="#4F46E5"/>
+    <circle cx="12" cy="9.4" r="2.5" fill="#fff"/>
+    <path d="M7.4 16.4c.6-2.5 2.3-3.8 4.6-3.8s4 1.3 4.6 3.8c-1.2 1.4-2.7 2.4-4.6 3.2-1.9-.8-3.4-1.8-4.6-3.2z" fill="#fff"/>
+  </svg>`,
+
+  promptfoo: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="1.8" y="3" width="20.4" height="18" rx="4.4" fill="#E5383B"/>
+    <path d="M6.2 8.4l3.6 3.6-3.6 3.6" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 15.6l1.8 1.6 4-5.4" fill="none" stroke="#FFD6D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  deepeval: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" fill="none" stroke="#7C3AED" stroke-width="2.2"/>
+    <circle cx="12" cy="12" r="5" fill="none" stroke="#A78BFA" stroke-width="2"/>
+    <path d="M9.6 12.2l1.8 1.8 7.8-8.4" fill="none" stroke="#5B21B6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
 };
 
 export function renderStackIcon(key) {
