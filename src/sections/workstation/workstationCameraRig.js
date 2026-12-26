@@ -3,27 +3,29 @@ import * as THREE from 'three';
 /**
  * Workstation camera rig: three views and the glides between them.
  *
- *   idle     the whole desk from afar, drifting slowly on its own. It ignores the cursor.
+ *   idle     the whole desk in three-quarter view, drifting gently on its own. It ignores the cursor.
  *   desk     in front of the Mac, following the cursor.
  *   monitor  locked onto the display.
  *
- * The rig is authored in its own units, with a display 1024 units tall centred on (0, 950, 255).
- * `toWorld` maps those units onto the real display.
+ * The overview is in world units. The desk view is authored in its own units, with a display 1024 units
+ * tall centred on (0, 950, 255), and `toWorld` maps those onto the real display.
  */
 const DISPLAY_UNITS = { height: 1024, y: 950, z: 255 };
 
 const IDLE = {
-  position: { x: -20000, y: 9000, z: 20000 },
-  focal: { x: 0, y: -1000, z: 0 },
-  swayRate: 8e-5, // radians per ms
-  swayOffset: 19000,
-  liftAmplitude: 4000,
-  liftRate: 4e-6,
-  liftOffset: 1000,
+  offset: new THREE.Vector3(-2.6, 1.26, 3.12), // camera relative to the target
+  target: new THREE.Vector3(0, 0.9, 0),
+  portraitTargetY: 0.82,
+  // Drift around the target: swing is a fraction of the full orbit angle (radians), rate is radians per second
+  yaw: { swing: 0.3, swingMobile: 0.18, angle: 0.16, rate: 0.08 },
+  pitch: { swing: 0.2, angle: 0.06, rate: 0.22 },
+  pullback: 0.08, // easing back as the drift widens keeps the chair casters and desk legs in frame
 };
 
 // The cursor offset is in CSS pixels, one rig unit per pixel. The focal point leads and the body follows.
 const DESK = { z: 3700, zPerAspect: 3000, focalDamp: 0.05, bodyDamp: 0.025 };
+
+const softAbs = (v) => Math.sqrt(v * v + 0.01) - 0.1;
 
 const GLIDE_TO_MONITOR_MS = 2000;
 const GLIDE_MS = 1000;
@@ -76,16 +78,30 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
   const goalTarget = new THREE.Vector3();
   const fromPos = new THREE.Vector3();
   const fromTarget = new THREE.Vector3();
+  const orbit = new THREE.Spherical();
 
   let view = 'monitor';
   let idleSince = performance.now();
   let glide = null;
 
   function poseIdle(ms) {
-    const sway = Math.sin(IDLE.swayRate * (ms + IDLE.swayOffset));
-    const lift = Math.sin(IDLE.liftRate * (ms + IDLE.liftOffset));
-    toWorld(goalPos, IDLE.position.x * sway, IDLE.position.y + IDLE.liftAmplitude * lift, IDLE.position.z);
-    toWorld(goalTarget, IDLE.focal.x, IDLE.focal.y, IDLE.focal.z);
+    // Narrow viewports step back along the same direction until the whole desk fits across
+    const aspect = Math.max(0.38, Math.min(2.6, window.innerWidth / window.innerHeight || 1.6));
+    const widthScale = aspect < 1.45 ? Math.min(2.55, 1.45 / aspect) : 1;
+    const scale = widthScale * (aspect < 0.8 ? 1.08 : 1);
+    const seconds = ms / 1000;
+    const yawSwing = window.innerWidth < 900 ? IDLE.yaw.swingMobile : IDLE.yaw.swing;
+    const yaw = Math.sin(IDLE.yaw.rate * seconds) * yawSwing;
+    const pitch = Math.sin(IDLE.pitch.rate * seconds) * IDLE.pitch.swing;
+
+    goalTarget.copy(IDLE.target);
+    if (aspect < 0.85) goalTarget.y = IDLE.portraitTargetY;
+
+    orbit.setFromVector3(goalPos.copy(IDLE.offset).multiplyScalar(scale));
+    orbit.theta += yaw * IDLE.yaw.angle;
+    orbit.phi -= pitch * IDLE.pitch.angle;
+    orbit.radius *= 1 + (softAbs(yaw) + softAbs(pitch)) * IDLE.pullback;
+    goalPos.setFromSpherical(orbit).add(goalTarget);
   }
 
   function updateGoal(now) {
