@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MAX_ANISOTROPY, RENDER_RATIO } from '../../hero/renderQuality.js';
 
 const MAX_WIPES = 1024;
 const REFOG_SECONDS = 46.0;
@@ -743,6 +744,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
   // Offscreen live garden resolution (crisp yet GPU-light inside CSS3D)
   const gardenW = 960;
   const gardenH = 540;
+  const gardenScale = 1.5; // enough to show the flowers at their native detail
   const blurW = 240;
   const blurH = 135;
 
@@ -750,7 +752,8 @@ export function createFrostedFloraWallpaper(container, options = {}) {
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: false,
+      antialias: false, // one full-screen quad: there are no edges to smooth
+      depth: false,
       alpha: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
@@ -766,12 +769,15 @@ export function createFrostedFloraWallpaper(container, options = {}) {
         canvas.style.display = active ? 'block' : 'none';
       },
       resize() {},
+      setFullDetail() {},
       wipeAt() {},
       resetFog() {},
       dispose() {},
     };
   }
 
+  // Seen across the room the display is under half size, where one pixel per unit is already past 2x density
+  let fullDetail = false;
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
   renderer.autoClear = true;
@@ -786,7 +792,11 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     depthBuffer: false,
     stencilBuffer: false,
   };
-  const gardenRT = new THREE.WebGLRenderTarget(gardenW, gardenH, rtOpts);
+  const gardenRT = new THREE.WebGLRenderTarget(gardenW * gardenScale, gardenH * gardenScale, {
+    ...rtOpts,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    generateMipmaps: true,
+  });
   const blurART = new THREE.WebGLRenderTarget(blurW, blurH, rtOpts);
   const blurBRT = new THREE.WebGLRenderTarget(blurW, blurH, rtOpts);
   const fogTarget = new THREE.WebGLRenderTarget(
@@ -868,11 +878,12 @@ export function createFrostedFloraWallpaper(container, options = {}) {
           tex.dispose();
           return;
         }
-        tex.minFilter = THREE.LinearFilter;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
         tex.magFilter = THREE.LinearFilter;
         tex.wrapS = THREE.ClampToEdgeWrapping;
         tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.generateMipmaps = false;
+        tex.generateMipmaps = true;
+        tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), MAX_ANISOTROPY);
         tex.colorSpace = THREE.NoColorSpace;
         entry.tex = tex;
         entry.loaded = true;
@@ -1324,6 +1335,27 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     renderer.setClearColor(clearColorTmp, prevAlpha);
   };
 
+  // The garden and the glass in front of it are each drawn on alternate frames, which halves the cost.
+  // Both drift slowly enough for that to be invisible.
+  let gardenTurn = false;
+  let pendingDt = 0;
+
+  const renderAlternate = (dt) => {
+    pendingDt += dt;
+    gardenTurn = !gardenTurn;
+    if (gardenTurn) {
+      updateGardenScene(simTime);
+      renderGardenAndBlur();
+      return;
+    }
+    simTime += pendingDt;
+    uniforms.uTime.value = simTime;
+    uniforms.uRunT.value += pendingDt * 0.85;
+    stepFog(pendingDt);
+    pendingDt = 0;
+    renderer.render(glassScene, glassCam);
+  };
+
   const renderFrame = (dt) => {
     simTime += dt;
     uniforms.uTime.value = simTime;
@@ -1341,7 +1373,7 @@ export function createFrostedFloraWallpaper(container, options = {}) {
     }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
     lastFrame = now;
-    renderFrame(dt);
+    renderAlternate(dt);
     rafId = requestAnimationFrame(loop);
   };
 
@@ -1472,6 +1504,13 @@ export function createFrostedFloraWallpaper(container, options = {}) {
       else stopLoop();
     },
     resize,
+    /** Full supersampling for the focused display. Redraws at once, as resizing clears the canvas. */
+    setFullDetail(full) {
+      if (disposed || full === fullDetail) return;
+      fullDetail = full;
+      renderer.setPixelRatio(full ? RENDER_RATIO : 1);
+      renderer.render(glassScene, glassCam);
+    },
     wipeAt(u, v, radius = 26) {
       enqueueWipe(u * width, v * height, u * width + 1, v * height + 1, radius);
       if (active && !paused && prefersReduced) renderFrame(0.016);

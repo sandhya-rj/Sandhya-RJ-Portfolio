@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FULLSCREEN_VERT, LIQUID_DOME_FRAG } from './satinFluid.js';
+import { RENDER_RATIO } from '../../hero/renderQuality.js';
 
 /**
  * Interactive 360-degree seamless Icy Blue liquid-satin cyclorama.
@@ -16,7 +17,6 @@ const DEFAULT_CONFIG = {
   chrome: 0.28,
   eps: 0.0085,
   targetCells: 22000,
-  maxPixelRatio: 2,
 };
 
 const FLOOR = -0.82;
@@ -63,12 +63,11 @@ export function createSatinInfinityDome(scene) {
     },
     vertexShader: FULLSCREEN_VERT,
     fragmentShader: LIQUID_DOME_FRAG,
-    depthTest: false,
     depthWrite: false,
   });
 
   const bgQuad = new THREE.Mesh(quadGeo, domeMat);
-  bgQuad.renderOrder = -100;
+  bgQuad.renderOrder = 100; // after the solid props, so nothing hidden behind them is shaded
   bgQuad.frustumCulled = false;
   scene.add(bgQuad);
 
@@ -410,8 +409,7 @@ export function createSatinInfinityDome(scene) {
     resize(renderer, w, hPx) {
       cssWidth = Math.max(1, Math.round(w));
       cssHeight = Math.max(1, Math.round(hPx));
-      const dpr = Math.min(window.devicePixelRatio || 1, cfg.maxPixelRatio);
-      domeMat.uniforms.uRes.value.set(Math.round(cssWidth * dpr), Math.round(cssHeight * dpr));
+      domeMat.uniforms.uRes.value.set(cssWidth * RENDER_RATIO, cssHeight * RENDER_RATIO);
       const nextAspect = cssWidth / cssHeight;
       if (Math.abs(nextAspect - aspect) > 0.015 || !gw) {
         regrid(nextAspect);
@@ -420,8 +418,7 @@ export function createSatinInfinityDome(scene) {
 
     updateAndRender(renderer, elapsedSec) {
       if (!renderer || !h) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, cfg.maxPixelRatio);
-      domeMat.uniforms.uRes.value.set(Math.round(cssWidth * dpr), Math.round(cssHeight * dpr));
+      domeMat.uniforms.uRes.value.set(cssWidth * RENDER_RATIO, cssHeight * RENDER_RATIO);
 
       if (reducedMotion) {
         domeMat.uniforms.uTime.value = 0;

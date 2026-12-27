@@ -1353,6 +1353,9 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       displayScale = scale > 0 ? scale : 1;
       root.style.zoom = displayScale === 1 ? '' : String(displayScale);
     },
+    setFullDetail(full) {
+      floraWallpaper.setFullDetail(full);
+    },
     setMobileMode(mobile) {
       root.classList.toggle('is-mobile', Boolean(mobile));
       deskReturnBtn.style.display = mobile ? 'inline-flex' : 'none';

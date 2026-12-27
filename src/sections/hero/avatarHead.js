@@ -1,4 +1,5 @@
 import * as THREE from '../../../public/vendor/three.module.js';
+import { MAX_ANISOTROPY, RENDER_RATIO } from './renderQuality.js';
 
 const MAX_YAW = 0.26;      // ±15°
 const MAX_PITCH = 0.19;    // ±11°
@@ -42,6 +43,9 @@ const VERTEX_SHADER = /* glsl */ `
 `;
 
 const FRAGMENT_SHADER = /* glsl */ `
+  // Mipmaps keep the small phone-sized head clean. The bias holds full detail at desktop size.
+  #define DETAIL_BIAS -0.6
+
   uniform sampler2D uBaseMap;
   uniform sampler2D uDepthMap;
   uniform vec2 uDepthTexel;
@@ -80,7 +84,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 
   void main() {
-    vec4 base = texture2D(uBaseMap, vUv);
+    vec4 base = texture2D(uBaseMap, vUv, DETAIL_BIAS);
     // Slightly tighter cutoff in Arctic Night mode guarantees zero bright rim halo on hair curls
     float cutoff = mix(0.02, 0.14, uTheme);
     if (base.a < cutoff) discard;
@@ -93,8 +97,8 @@ const FRAGMENT_SHADER = /* glsl */ `
     if (eyeLocal.x >= 0.0 && eyeLocal.x <= 1.0 && eyeLocal.y >= 0.0 && eyeLocal.y <= 1.0) {
       float em = texture2D(uEyesMask, eyeLocal).r;
       if (em > 0.002) {
-        vec3 eA = texture2D(uEyesAtlas, atlasCellUv(eyeLocal, uEyeFrameA, uEyesGrid)).rgb;
-        vec3 eB = texture2D(uEyesAtlas, atlasCellUv(eyeLocal, uEyeFrameB, uEyesGrid)).rgb;
+        vec3 eA = texture2D(uEyesAtlas, atlasCellUv(eyeLocal, uEyeFrameA, uEyesGrid), DETAIL_BIAS).rgb;
+        vec3 eB = texture2D(uEyesAtlas, atlasCellUv(eyeLocal, uEyeFrameB, uEyesGrid), DETAIL_BIAS).rgb;
         color = mix(color, mix(eA, eB, uEyeBlend), em);
       }
     }
@@ -104,8 +108,8 @@ const FRAGMENT_SHADER = /* glsl */ `
     if (mouthLocal.x >= 0.0 && mouthLocal.x <= 1.0 && mouthLocal.y >= 0.0 && mouthLocal.y <= 1.0) {
       float mm = texture2D(uMouthMask, mouthLocal).r;
       if (mm > 0.002) {
-        vec3 mA = texture2D(uMouthAtlas, atlasCellUv(mouthLocal, uMouthFrameA, uMouthGrid)).rgb;
-        vec3 mB = texture2D(uMouthAtlas, atlasCellUv(mouthLocal, uMouthFrameB, uMouthGrid)).rgb;
+        vec3 mA = texture2D(uMouthAtlas, atlasCellUv(mouthLocal, uMouthFrameA, uMouthGrid), DETAIL_BIAS).rgb;
+        vec3 mB = texture2D(uMouthAtlas, atlasCellUv(mouthLocal, uMouthFrameB, uMouthGrid), DETAIL_BIAS).rgb;
         color = mix(color, mix(mA, mB, uMouthBlend), mm);
       }
     }
@@ -173,6 +177,39 @@ function createChannel(initialIdx) {
       if (this.blend >= 1) this.a = this.b;
     },
   };
+}
+
+// The jaw's edge against the hair follows this grid, so its cells must stay near pixel size
+const GRID = { cols: 384, rows: 512, band: 16 };
+
+/** The grid the head is raised from, without the empty cells around it. */
+function createHeadGrid(width, height, cutout) {
+  const { cols, rows, band } = GRID;
+  const cv = document.createElement('canvas');
+  cv.width = cols;
+  cv.height = rows;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  // Spread by a cell each way, so no faint hair at the rim is lost
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) ctx.drawImage(cutout, dx, dy, cols, rows);
+  }
+  const { data } = ctx.getImageData(0, 0, cols, rows);
+
+  // Narrow bands let the GPU reuse the corners neighbouring cells share
+  const index = [];
+  for (let start = 0; start < cols; start += band) {
+    for (let y = 0; y < rows; y++) {
+      for (let x = start; x < Math.min(cols, start + band); x++) {
+        if (!data[(y * cols + x) * 4 + 3]) continue;
+        const a = y * (cols + 1) + x;
+        const b = a + cols + 1;
+        index.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+  }
+  const grid = new THREE.PlaneGeometry(width, height, cols, rows);
+  grid.setIndex(index);
+  return grid;
 }
 
 export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } = {}) {
@@ -259,13 +296,15 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
     headGroup.userData.baseY = baseY;
   }
 
+  let released = false;
+
   const onResize = () => {
-    if (!renderer || !camera) return;
+    if (!renderer || !camera || released) return;
     const w = window.innerWidth;
     const h = window.innerHeight;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(RENDER_RATIO);
     renderer.setSize(w, h, false);
     applyResponsivePlacement();
   };
@@ -498,9 +537,10 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
             tex.colorSpace = colorSpace;
             tex.wrapS = THREE.ClampToEdgeWrapping;
             tex.wrapT = THREE.ClampToEdgeWrapping;
-            tex.minFilter = THREE.LinearFilter;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
             tex.magFilter = THREE.LinearFilter;
-            tex.generateMipmaps = false;
+            tex.generateMipmaps = true;
+            tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), MAX_ANISOTROPY);
             tex.needsUpdate = true;
             loadedTextures.push(tex);
             resolve(tex);
@@ -550,7 +590,7 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
     const er = meta.eyes.rect;
     const mr = meta.mouth.rect;
 
-    geometry = new THREE.PlaneGeometry(width, height, 256, 256);
+    geometry = createHeadGrid(width, height, img);
     shaderMat = new THREE.ShaderMaterial({
       uniforms: {
         uBaseMap: { value: baseMap },
@@ -604,7 +644,7 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
         alpha: true,
         powerPreference: 'high-performance',
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(RENDER_RATIO);
       renderer.setSize(window.innerWidth, window.innerHeight, false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.setClearColor(0x000000, 0);
@@ -632,6 +672,19 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
       running = true;
       lastFrame = performance.now();
       raf = requestAnimationFrame(tick);
+    },
+    /** Frees the full-size drawing buffers while the hero is out of sight. */
+    release() {
+      if (!renderer || released) return;
+      released = true;
+      renderer.setSize(1, 1, false);
+    },
+    /** Brings them back already drawn, so the head never blinks out. */
+    restore() {
+      if (!renderer || !released) return;
+      released = false;
+      onResize();
+      this.renderStatic();
     },
     isRunning() {
       return running;

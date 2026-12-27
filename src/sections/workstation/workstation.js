@@ -5,6 +5,7 @@ import { buildStudioEnvironment } from './scene/studioEnv.js';
 import { buildIMacDeskScene, SCREEN_SPEC, IMAC_FACE } from './scene/imacDesk.js';
 import { createBlueMacOS } from './os/blueMacOS.js';
 import { attachLiquidGlass } from '../hero/liquidGlassButton.js';
+import { MAX_ANISOTROPY, RENDER_RATIO } from '../hero/renderQuality.js';
 import { createWorkstationCameraRig, easeQuintInOut } from './workstationCameraRig.js';
 
 const MOBILE_BREAKPOINT = 900;
@@ -58,6 +59,38 @@ const chairFor = (view) => (view === 'idle' ? CHAIR_AT_DESK : CHAIR_ASIDE);
 
 const HOLD_RELEASE_PX = 160;
 
+// Browsers shrink a 3D-transformed element without mipmaps, which turns small text and icons to grit.
+// Softening it first, in proportion to the shrink, does the mipmaps' job. Up to `free` it needs no help.
+const SCREEN_PREFILTER = { free: 1.3, perShrink: 0.4 };
+
+// By default a pixel only partly covered by a surface is lit from its centre, outside that surface, which dots
+// curved silhouettes with dark specks. Centroid sampling keeps the normal inside the covered part. The highlight
+// smoothing compares neighbouring normals, so it needs evenly spaced ones and gets a plain copy.
+function useCentroidNormals(shader) {
+  const chunk = (name, from, to) => [`#include <${name}>`, THREE.ShaderChunk[name].replaceAll(from, to)];
+  const declare = (name) =>
+    chunk(name, 'varying vec3 vNormal;', 'centroid varying vec3 vNormal;\nvarying vec3 vEvenNormal;');
+  shader.vertexShader = shader.vertexShader
+    .replace(...declare('normal_pars_vertex'))
+    .replace(...chunk('normal_vertex', 'vNormal = normalize( transformedNormal );', '$&\nvEvenNormal = vNormal;'));
+  shader.fragmentShader = shader.fragmentShader
+    .replace(...declare('normal_pars_fragment'))
+    .replace(...chunk('lights_physical_fragment', /dFd([xy])\( nonPerturbedNormal \)/g, 'dFd$1( vEvenNormal )'));
+}
+
+function sharpenMaterials(root, anisotropy) {
+  root.traverse(({ material }) => {
+    if (material?.isMeshStandardMaterial) material.onBeforeCompile = useCentroidNormals;
+    [material?.map, material?.bumpMap].forEach((texture) => {
+      if (!texture) return;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.generateMipmaps = true;
+      texture.anisotropy = anisotropy;
+    });
+  });
+}
+
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 export function createWorkstation(stageEl, { onReturnToHero } = {}) {
@@ -81,6 +114,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
   let screenObj = null;
   let screenEl = null;
   let docked = false;
+  let screenFilter = '';
   let lastDpr = window.devicePixelRatio || 1;
   let pmremEnv = null;
 
@@ -120,6 +154,8 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     hold: null, // focus requested by a control outside the display: cursor position at that moment
   };
   let enterFocused = false; // the Hero control in use opens an app, so the entry lands on the display
+
+  const shadowChair = { pos: new THREE.Vector3(Infinity), rotY: 0 }; // where the shadow map last saw the chair
 
   const startTime = performance.now();
   let lastFrame = startTime;
@@ -261,6 +297,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     }
     docked = next;
     cssMount.classList.toggle('is-docked', docked);
+    macOS.setFullDetail(docked || macMountedInMobile);
   }
 
   function mountMacInMobile() {
@@ -273,6 +310,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     macOS.element.style.height = '100%';
     macOS.setDisplayScale(1);
     macOS.setMobileMode(true);
+    macOS.setFullDetail(true);
     mobileOsLayer.appendChild(macOS.element);
     mobileOsLayer.classList.add('is-active');
     mobileOsLayer.setAttribute('aria-hidden', 'false');
@@ -333,12 +371,33 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     }
   }
 
+  /** Matches the display's prefilter to how far it is shrunk on screen. None at all once it is near full size. */
+  function prefilterScreen() {
+    const { quad } = getScreenViewportRect();
+    const area = Math.abs(quad.reduce((sum, a, i) => {
+      const b = quad[(i + 1) % 4];
+      return sum + a.x * b.y - b.x * a.y;
+    }, 0)) / 2;
+    const shrink = Math.sqrt((screenEl.offsetWidth * screenEl.offsetHeight) / Math.max(1, area));
+    const radius = docked || macMountedInMobile ? 0 : SCREEN_PREFILTER.perShrink * (shrink - SCREEN_PREFILTER.free);
+    const next = radius < 0.15 ? '' : `blur(${radius.toFixed(1)}px)`;
+    if (next === screenFilter) return;
+    screenFilter = next;
+    screenEl.style.filter = next;
+  }
+
   function renderOnce(elapsedSec = (performance.now() - startTime) * 0.001) {
     if (!renderer || !scene || !camera) return;
     camera.position.copy(curPos);
     camera.lookAt(curTarget);
     satinDome?.updateAndRender(renderer, elapsedSec);
+    if (!shadowChair.pos.equals(chair.position) || shadowChair.rotY !== chair.rotation.y) {
+      shadowChair.pos.copy(chair.position);
+      shadowChair.rotY = chair.rotation.y;
+      renderer.shadowMap.needsUpdate = true;
+    }
     renderer.render(scene, camera);
+    prefilterScreen();
     if (!macMountedInMobile && !docked) cssRenderer.render(cssScene, camera);
   }
 
@@ -522,7 +581,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     lastDpr = window.devicePixelRatio || 1;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(RENDER_RATIO);
     renderer.setSize(w, h);
     cssRenderer.setSize(w, h);
     satinDome?.resize(renderer, w, h);
@@ -544,11 +603,12 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       clockTimer = setInterval(updateHudClock, 15000);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(RENDER_RATIO);
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
+      renderer.shadowMap.autoUpdate = false; // only the chair ever moves, see renderOnce
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.00;
       renderer.setClearColor(0x9bc8f0, 1);
@@ -586,6 +646,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       keyLight.shadow.camera.top = 2.8;
       keyLight.shadow.camera.bottom = -2.0;
       keyLight.shadow.bias = -0.0004;
+      keyLight.shadow.normalBias = 0.006;
       keyLight.shadow.radius = 8;
       scene.add(keyLight);
 
@@ -598,6 +659,7 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       scene.add(fillLight);
 
       ({ chair, updateProps } = buildIMacDeskScene(scene));
+      sharpenMaterials(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), MAX_ANISOTROPY));
 
       macOS = createBlueMacOS({
         onSwitchToDesk: () => transitionTo('idle'),

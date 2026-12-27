@@ -1,4 +1,5 @@
 import { createGlassPills } from './glassPills.js';
+import { RENDER_RATIO } from './renderQuality.js';
 
 /**
  * Ice-Blue Fluted Vertical-Rib Glass WebGL Shader
@@ -59,6 +60,8 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec3 colIce = mix(ice0, ice1, smoothstep(0.04, 0.36, fIce));
     colIce = mix(colIce, ice2, smoothstep(0.32, 0.68, fIce));
     colIce = mix(colIce, ice3, smoothstep(0.64, 0.98, fIce));
+
+    if (uTheme == 0.0) return colIce;
 
     // --- Arctic Night (uTheme = 1.0) ---
     float fNight = pow(f, 1.75) + spot * 0.46;
@@ -148,11 +151,12 @@ export function createFlutedBg(canvas, { initialTheme = 0, pills = [] } = {}) {
     targetMouse[1] = 1.0 - (e.clientY - r.top) / r.height;
   };
 
+  let released = false;
+
   function resize() {
-    if (!gl) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(2, Math.round(canvas.clientWidth * dpr));
-    const h = Math.max(2, Math.round(canvas.clientHeight * dpr));
+    if (!gl || released) return;
+    const w = Math.max(2, Math.round(canvas.clientWidth * RENDER_RATIO));
+    const h = Math.max(2, Math.round(canvas.clientHeight * RENDER_RATIO));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -260,6 +264,20 @@ export function createFlutedBg(canvas, { initialTheme = 0, pills = [] } = {}) {
       running = true;
       lastFrame = performance.now();
       raf = requestAnimationFrame(loop);
+    },
+    /** Frees the full-size drawing buffer while the hero is out of sight. */
+    release() {
+      if (!gl || released) return;
+      released = true;
+      canvas.width = 1;
+      canvas.height = 1;
+    },
+    /** Brings it back already drawn, so the stripes never blink out. */
+    restore() {
+      if (!gl || !released) return;
+      released = false;
+      resize();
+      draw((performance.now() - startTime) / 1000);
     },
     setGlassVisible(visible) {
       glass?.setVisible(visible);

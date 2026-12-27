@@ -1,4 +1,5 @@
 import { createGlassMaterial } from './glassPills.js';
+import { RENDER_RATIO } from './renderQuality.js';
 
 /**
  * Glass-bubble hover for every glass pill on the site.
@@ -11,7 +12,6 @@ import { createGlassMaterial } from './glassPills.js';
 const FOLLOW_RATE = 14; // per second, how quickly the highlight catches the pointer
 const SETTLED = 0.002;
 const CAST_PAD = 8; // matches .glass-cast
-const MAX_DPR = 2;
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -58,11 +58,10 @@ function createCast(el, primary) {
 
   let width = 0;
   let height = 0;
-  let ratio = 0;
 
   const draw = () => {
     if (gl.isContextLost() || width < 2 || height < 2) return;
-    const dpr = Math.min(MAX_DPR, ratio);
+    const dpr = RENDER_RATIO;
     const w = Math.round((width + CAST_PAD * 2) * dpr);
     const h = Math.round((height + CAST_PAD * 2) * dpr);
     canvas.width = w;
@@ -88,11 +87,9 @@ function createCast(el, primary) {
     const style = getComputedStyle(el);
     const nextWidth = parseFloat(style.width) || 0;
     const nextHeight = parseFloat(style.height) || 0;
-    const nextRatio = window.devicePixelRatio || 1;
-    if (nextWidth === width && nextHeight === height && nextRatio === ratio) return;
+    if (nextWidth === width && nextHeight === height) return;
     width = nextWidth;
     height = nextHeight;
-    ratio = nextRatio;
     draw();
   };
   const ro = new ResizeObserver(measure);

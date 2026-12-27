@@ -243,9 +243,13 @@ export function initHero(
       stagePaused = true;
       fluted.pause();
       avatar.pause();
+      fluted.release();
+      avatar.release();
     },
     resume() {
       stagePaused = false;
+      fluted.restore();
+      avatar.restore();
       syncLoops();
     },
     resize() {

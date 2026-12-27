@@ -103,8 +103,9 @@ function makeContactAOTexture(strength = 0.36) {
 
 function makeDeskMatTexture() {
   const c = document.createElement('canvas');
-  c.width = 512; c.height = 256;
+  c.width = 2048; c.height = 1024;
   const ctx = c.getContext('2d');
+  ctx.scale(4, 4);
   ctx.fillStyle = '#7aaee0';
   ctx.fillRect(0, 0, 512, 256);
   ctx.strokeStyle = 'rgba(240, 248, 255, 0.72)';
@@ -505,6 +506,10 @@ export function buildIMacDeskScene(scene) {
     new THREE.MeshBasicMaterial({ color: 0x163865 })
   );
   screenBack.position.set(0, SCREEN_SPEC.centerY, 0.0148);
+  // Front layers first, so the shell hidden behind them is never shaded
+  screenBack.renderOrder = -2;
+  bezel.renderOrder = -1;
+  chin.renderOrder = -1;
   imac.add(screenBack);
 
   // Glossy webcam lens ring
@@ -727,7 +732,7 @@ export function buildIMacDeskScene(scene) {
     new THREE.Vector2(0.038, 0.018),
     new THREE.Vector2(0, 0.018),
   ];
-  const mugBody = new THREE.Mesh(new THREE.LatheGeometry(mugProfile, 32), mugSkyMat);
+  const mugBody = new THREE.Mesh(new THREE.LatheGeometry(mugProfile, 64), mugSkyMat);
   mugBody.castShadow = true;
   mugBody.receiveShadow = true;
   mugGroup.add(mugBody);
@@ -770,7 +775,7 @@ export function buildIMacDeskScene(scene) {
     new THREE.Vector2(0.072, 0.125),
     new THREE.Vector2(0.064, 0.128),
   ];
-  const potMesh = new THREE.Mesh(new THREE.LatheGeometry(potPts, 28), potMat);
+  const potMesh = new THREE.Mesh(new THREE.LatheGeometry(potPts, 64), potMat);
   potMesh.castShadow = true;
   potMesh.receiveShadow = true;
   plantGroup.add(potMesh);
@@ -787,7 +792,7 @@ export function buildIMacDeskScene(scene) {
   const leafMatB = new THREE.MeshPhysicalMaterial({ color: 0x3e8e72, roughness: 0.18, clearcoat: 0.72, clearcoatRoughness: 0.18, envMapIntensity: 1.3 });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    const leafGeo = new THREE.SphereGeometry(0.055, 16, 12);
+    const leafGeo = new THREE.SphereGeometry(0.055, 40, 28);
     leafGeo.scale(0.64, 0.22, 1.38);
     const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? leafMatA : leafMatB);
     const r = 0.036 + (i % 2) * 0.012;
@@ -825,18 +830,18 @@ export function buildIMacDeskScene(scene) {
   hpGroup.add(headband);
 
   [-0.078, 0.078].forEach((ex) => {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.032, 24), hpShellMat);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.032, 72), hpShellMat);
     cup.rotation.z = Math.PI / 2;
     cup.position.set(ex, 0.17, 0.006);
     cup.castShadow = true;
     hpGroup.add(cup);
 
-    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.0038, 8, 20), chromeMat);
+    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.0038, 10, 72), chromeMat);
     yoke.rotation.y = Math.PI / 2;
     yoke.position.set(ex, 0.17, 0.006);
     hpGroup.add(yoke);
 
-    const cushion = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.010, 12, 20), hpLeatherMat);
+    const cushion = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.010, 20, 72), hpLeatherMat);
     cushion.rotation.y = Math.PI / 2;
     cushion.position.set(ex * 0.79, 0.17, 0.006);
     hpGroup.add(cushion);
