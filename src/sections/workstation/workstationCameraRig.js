@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /**
  * Workstation camera rig: three views and the glides between them.
  *
- *   idle     the whole desk, swept slowly from one three-quarter side to the other. It ignores the cursor.
+ *   idle     the whole desk in three-quarter view, circling it with the cursor at a fixed distance.
  *   desk     in front of the Mac, following the cursor.
  *   monitor  locked onto the display.
  *
@@ -17,15 +17,21 @@ const IDLE = {
   target: new THREE.Vector3(0, 0.9, 0),
   portraitTargetY: 0.82,
   fullWidthAspect: 1.45, // narrower viewports step back to fit the desk across
-  // Rates are in radians per ms, the lift is a fraction of the sweep's half-width
-  sweepRate: 8e-5,
-  liftRate: 4e-6,
-  liftOffset: 1000,
-  lift: 0.2,
-  minY: 1.1, // clear of the desk top
+  // Camera travel at the viewport's edge, as a fraction of its distance. The desk view's own angles, up to these.
+  maxAcross: 0.143,
+  maxLift: 0.081,
+  gazeLead: 0.15, // how much of the sideways travel the focal point shares
+  // The front desk leg rests just inside the frame. Dipping the gaze as the camera leaves the resting pose
+  // keeps it there, a touch more towards the left, where that leg is nearest.
+  dip: { across: 0.4, left: 0.025, lift: 0.075 },
 };
-// The sweep opens on the resting view's side, already heading across the front of the desk
-const SWEEP_OFFSET = (Math.PI - Math.asin(-IDLE.offset.x / IDLE.offset.z)) / IDLE.sweepRate;
+const IDLE_BACK = IDLE.offset.clone().normalize();
+const IDLE_RIGHT = new THREE.Vector3(0, 1, 0).cross(IDLE_BACK).normalize();
+const IDLE_UP = IDLE_BACK.clone().cross(IDLE_RIGHT);
+
+// The overview holds still where there is no cursor to follow
+const hasCursor = window.matchMedia('(hover: hover) and (pointer: fine)');
+const TOUCH_LAYOUT_WIDTH = 768;
 
 // The cursor offset is in CSS pixels, one rig unit per pixel. The focal point leads and the body follows.
 const DESK = { z: 3700, zPerAspect: 3000, focalDamp: 0.05, bodyDamp: 0.025 };
@@ -83,40 +89,48 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
   const fromTarget = new THREE.Vector3();
 
   let view = 'monitor';
-  let idleMs = 0; // counts rendered time, so a stalled frame or a hidden tab never makes the sweep skip ahead
+  // Damped cursor for the overview, -1 to 1 from the centre of the viewport to its edges
+  let idleFocalX = 0;
+  const idleBody = { x: 0, y: 0 };
+  let entryFrameAt = 0;
   let glide = null;
 
-  function poseIdle(ms) {
-    const aspect = Math.max(0.38, Math.min(2.6, window.innerWidth / window.innerHeight || 1.6));
-    const narrow = aspect < IDLE.fullWidthAspect;
-    const scale = (narrow ? Math.min(2.55, IDLE.fullWidthAspect / aspect) : 1) * (aspect < 0.8 ? 1.08 : 1);
+  function poseIdle() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    // Narrow viewports step back along the same direction until the whole desk fits across
+    const aspect = Math.max(0.38, Math.min(2.6, w / h || 1.6));
+    const widthScale = aspect < IDLE.fullWidthAspect ? Math.min(2.55, IDLE.fullWidthAspect / aspect) : 1;
+    const distance = IDLE.offset.length() * widthScale * (aspect < 0.8 ? 1.08 : 1);
+
+    const deskZ = DESK.z + DESK.zPerAspect * (h / w);
+    const across = Math.min(IDLE.maxAcross, w / 2 / deskZ);
+    const lift = Math.min(IDLE.maxLift, h / 2 / deskZ);
+    const u = idleBody.x * across;
+    const v = idleBody.y * lift;
 
     goalTarget.copy(IDLE.target);
     if (aspect < 0.85) goalTarget.y = IDLE.portraitTargetY;
-    goalPos.copy(IDLE.offset).multiplyScalar(scale);
-    if (!isReducedMotion()) {
-      // At either end of the sweep the camera is exactly as far out as in the resting view
-      const radius = Math.hypot(goalPos.x, goalPos.z);
-      const z = radius / Math.SQRT2;
-      goalPos.x = -z * Math.sin(IDLE.sweepRate * (ms + SWEEP_OFFSET));
-      goalPos.y += IDLE.lift * z * Math.sin(IDLE.liftRate * (ms + IDLE.liftOffset));
-      goalPos.z = z;
-      // Passing closer across the front would cut the desk off at the sides, so hold the distance there
-      if (narrow) {
-        const hold = radius / Math.hypot(goalPos.x, z);
-        goalPos.x *= hold;
-        goalPos.z *= hold;
-      }
-    }
-    goalPos.add(goalTarget);
-    goalPos.y = Math.max(IDLE.minY, goalPos.y);
+
+    // Restoring the length keeps the camera on a sphere around the desk, so it never closes in
+    goalPos
+      .copy(IDLE_BACK)
+      .addScaledVector(IDLE_RIGHT, u)
+      .addScaledVector(IDLE_UP, v)
+      .setLength(distance)
+      .add(goalTarget);
+
+    const dip = IDLE.dip.across * u * u - IDLE.dip.left * u + IDLE.dip.lift * v;
+    goalTarget
+      .addScaledVector(IDLE_RIGHT, IDLE.gazeLead * idleFocalX * across * distance)
+      .addScaledVector(IDLE_UP, -dip * distance);
   }
 
   function updateGoal() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     if (view === 'idle') {
-      poseIdle(idleMs);
+      poseIdle();
     } else if (view === 'desk') {
       toWorld(goalPos, body.x, body.y, DESK.z + DESK.zPerAspect * (h / w));
       toWorld(goalTarget, focal.x, focal.y, 0);
@@ -140,6 +154,20 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
     body.y += (2 * window.innerHeight - y - body.y) * kBody;
   }
 
+  function followCursorAroundDesk(dt) {
+    const still = isReducedMotion();
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const follows = !still && w >= TOUCH_LAYOUT_WIDTH && hasCursor.matches;
+    const x = follows ? THREE.MathUtils.clamp((cursor.x - w / 2) / (w / 2), -1, 1) : 0;
+    const y = follows ? THREE.MathUtils.clamp((h / 2 - cursor.y) / (h / 2), -1, 1) : 0;
+    const kFocal = still ? 1 : damp(DESK.focalDamp, dt);
+    const kBody = still ? 1 : damp(DESK.bodyDamp, dt);
+    idleFocalX += (x - idleFocalX) * kFocal;
+    idleBody.x += (x - idleBody.x) * kBody;
+    idleBody.y += (y - idleBody.y) * kBody;
+  }
+
   function settle() {
     updateGoal();
     position.copy(goalPos);
@@ -157,9 +185,9 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
       return Boolean(glide);
     },
 
-    /** Restarts the overview sweep from its opening angle. */
+    /** The entry flight is over: `update` advances the overview from here. */
     restartIdle() {
-      idleMs = 0;
+      entryFrameAt = 0;
     },
 
     /** Changes view with no motion. The camera itself only moves when `place` is true. */
@@ -188,8 +216,8 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
 
     /** Advances one frame and returns the glide's eased progress, 1 when the view is settled. */
     update(dt, now = performance.now()) {
-      idleMs += dt * 1000;
       followCursor(dt);
+      followCursorAroundDesk(dt);
       if (!glide) {
         settle();
         return 1;
@@ -206,9 +234,11 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
       return e;
     },
 
-    /** Where the overview opens. */
-    getIdleOpeningPose() {
-      poseIdle(0);
+    /** Where the entry flight lands, called once per frame of it. Already following, so the landing has no seam. */
+    getIdleOpeningPose(now = performance.now()) {
+      followCursorAroundDesk(entryFrameAt ? Math.min(0.05, Math.max(0, now - entryFrameAt) / 1000) : 0);
+      entryFrameAt = now;
+      poseIdle();
       return { pos: goalPos.clone(), target: goalTarget.clone() };
     },
   };
