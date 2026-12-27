@@ -14,8 +14,9 @@ const DISPLAY_UNITS = { height: 1024, y: 950, z: 255 };
 
 const IDLE = {
   offset: new THREE.Vector3(-2.6, 1.26, 3.12), // resting three-quarter view, relative to the target
-  target: new THREE.Vector3(0, 0.9, 0),
+  target: new THREE.Vector3(0, 0.78, 0),
   portraitTargetY: 0.82,
+  closer: 0.85, // distance scale from tablet width up, where the desk has room to spare across
   fullWidthAspect: 1.45, // narrower viewports step back to fit the desk across
   // Camera travel at the viewport's edge, as a fraction of its distance. The desk view's own angles, up to these.
   maxAcross: 0.143,
@@ -34,7 +35,18 @@ const hasCursor = window.matchMedia('(hover: hover) and (pointer: fine)');
 const TOUCH_LAYOUT_WIDTH = 768;
 
 // The cursor offset is in CSS pixels, one rig unit per pixel. The focal point leads and the body follows.
-const DESK = { z: 3700, zPerAspect: 3000, focalDamp: 0.05, bodyDamp: 0.025 };
+const DESK = {
+  z: 3700,
+  zPerAspect: 3000,
+  // Close framing, easing back to the full distance on viewports narrower than `closeAspect`
+  closer: 0.86,
+  closeAspect: 1.5,
+  closeLift: -50, // moves the camera and its gaze together
+  // Share of the focal point's travel that turns the close camera, so the lamp, headphones and iMac stay in frame
+  closeGaze: { across: 0.25, up: 0.35 },
+  focalDamp: 0.05,
+  bodyDamp: 0.025,
+};
 
 const GLIDE_TO_MONITOR_MS = 2000;
 const GLIDE_MS = 1000;
@@ -101,7 +113,8 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
     // Narrow viewports step back along the same direction until the whole desk fits across
     const aspect = Math.max(0.38, Math.min(2.6, w / h || 1.6));
     const widthScale = aspect < IDLE.fullWidthAspect ? Math.min(2.55, IDLE.fullWidthAspect / aspect) : 1;
-    const distance = IDLE.offset.length() * widthScale * (aspect < 0.8 ? 1.08 : 1);
+    const closer = w >= TOUCH_LAYOUT_WIDTH ? IDLE.closer : 1;
+    const distance = IDLE.offset.length() * closer * widthScale * (aspect < 0.8 ? 1.08 : 1);
 
     const deskZ = DESK.z + DESK.zPerAspect * (h / w);
     const across = Math.min(IDLE.maxAcross, w / 2 / deskZ);
@@ -132,8 +145,13 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
     if (view === 'idle') {
       poseIdle();
     } else if (view === 'desk') {
-      toWorld(goalPos, body.x, body.y, DESK.z + DESK.zPerAspect * (h / w));
-      toWorld(goalTarget, focal.x, focal.y, 0);
+      const closer = Math.min(1, DESK.closer * Math.max(1, DESK.closeAspect * (h / w)));
+      const close = (1 - closer) / (1 - DESK.closer);
+      const lift = DESK.closeLift * close;
+      const gazeX = focal.x * THREE.MathUtils.lerp(1, DESK.closeGaze.across, close);
+      const gazeY = h / 2 + (focal.y - h / 2) * THREE.MathUtils.lerp(1, DESK.closeGaze.up, close);
+      toWorld(goalPos, body.x, body.y + lift, (DESK.z + DESK.zPerAspect * (h / w)) * closer);
+      toWorld(goalTarget, gazeX, gazeY + lift, 0);
     } else {
       const pose = getMonitorPose();
       goalPos.copy(pose.pos);
