@@ -13,6 +13,7 @@ import {
   STACK_JSON,
 } from './data.js';
 import { ICONS } from './icons.js';
+import { buildContactMessages } from './contactMessages.js';
 import { createFrostedFloraWallpaper } from './frostedFloraWallpaper.js';
 import { renderStackIcon } from './stackIcons.js';
 
@@ -45,7 +46,7 @@ const WIN_SPECS = {
   spotify: { title: 'Spotify', w: 430, h: 500, x: 380, y: 70, dark: true },
   terminal: { title: 'Terminal — zsh', w: 700, h: 430, x: 190, y: 90, dark: true },
   calculator: { title: 'Calculator', w: 280, h: 390, x: 480, y: 104, dark: true },
-  messages: { title: 'Contact — Messages', w: 410, h: 500, x: 415, y: 66, dark: true },
+  messages: { title: 'Contact — Messages', w: 430, h: 560, x: 400, y: 44 },
   settings: { title: 'Settings', w: 690, h: 460, x: 195, y: 78 },
   trash: { title: 'Trash', w: 480, h: 320, x: 310, y: 120 },
 };
@@ -1071,91 +1072,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
 
   /* ---------- Messages (Connect) ---------- */
   function buildMessages(body) {
-    body.innerHTML = `
-      <div class="msg-app">
-        <div class="msg-app__head">
-          <div class="msg-app__mono">SR</div>
-          <div class="msg-app__name">Sandhya RJ</div>
-          <div class="msg-app__time">Today</div>
-        </div>
-        <div class="msg-app__body" data-mthread>
-          <div class="msg-b msg-b--in">hey, i'm sandhya.</div>
-          <div class="msg-b msg-b--in">Send a note below or reach out via GitHub, LinkedIn, or Mail. For Roblox, find me at ${LINKS.roblox}.</div>
-        </div>
-        <div class="msg-app__links">
-          <a class="msg-pill" href="${LINKS.github}" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a class="msg-pill" href="${LINKS.linkedin}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-          <button type="button" class="msg-pill" data-mcopy>${LINKS.email}</button>
-          <a class="msg-pill" href="mailto:${LINKS.email}">Open Mail</a>
-        </div>
-        <form class="msg-app__composer" data-mform>
-          <input class="msg-app__input" type="text" placeholder="iMessage" autocomplete="off" data-minput />
-          <button class="msg-app__send" type="submit" aria-label="Send">${ICONS.arrowUp}</button>
-        </form>
-      </div>
-    `;
-    const thread = body.querySelector('[data-mthread]');
-    const form = body.querySelector('[data-mform]');
-    const input = body.querySelector('[data-minput]');
-    const copyBtn = body.querySelector('[data-mcopy]');
-
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(LINKS.email);
-      } catch {}
-      copyBtn.textContent = 'Copied';
-      setTimeout(() => {
-        copyBtn.textContent = LINKS.email;
-      }, 1800);
-    });
-
-    form.addEventListener('click', (e) => {
-      if (!e.target.closest('button')) input.focus();
-    });
-
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (!text) return;
-      input.value = '';
-      const out = document.createElement('div');
-      out.className = 'msg-b msg-b--out';
-      out.textContent = text;
-      thread.appendChild(out);
-
-      const status = document.createElement('div');
-      status.className = 'msg-delivered';
-      status.textContent = 'Delivered';
-      thread.appendChild(status);
-
-      const actions = document.createElement('div');
-      actions.className = 'msg-out-actions';
-
-      const mailLink = document.createElement('a');
-      mailLink.className = 'msg-pill';
-      mailLink.href = `mailto:${LINKS.email}?subject=${encodeURIComponent('Portfolio Message')}&body=${encodeURIComponent(text)}`;
-      mailLink.textContent = 'Send via Mail';
-      actions.appendChild(mailLink);
-
-      const copyMsg = document.createElement('button');
-      copyMsg.type = 'button';
-      copyMsg.className = 'msg-pill';
-      copyMsg.textContent = 'Copy Message';
-      copyMsg.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-        } catch {}
-        copyMsg.textContent = 'Copied';
-        setTimeout(() => {
-          copyMsg.textContent = 'Copy Message';
-        }, 1600);
-      });
-      actions.appendChild(copyMsg);
-
-      thread.appendChild(actions);
-      thread.scrollTop = thread.scrollHeight;
-      input.focus();
-    });
+    buildContactMessages(body);
   }
 
   /* ---------- Settings ---------- */

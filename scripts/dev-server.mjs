@@ -1,0 +1,108 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+
+// Load .env.local if present (without overriding existing process.env)
+const envLocalPath = path.join(ROOT_DIR, '.env.local');
+if (fs.existsSync(envLocalPath)) {
+  const lines = fs.readFileSync(envLocalPath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    let val = trimmed.slice(eqIdx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (!(key in process.env)) {
+      process.env[key] = val;
+    }
+  }
+}
+
+const require = createRequire(import.meta.url);
+const contactHandler = require('../api/contact.js');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.pdf': 'application/pdf',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+const PORT = Number(process.env.PORT || 8000);
+
+const server = http.createServer(async (req, res) => {
+  const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+
+  if (reqUrl.pathname === '/api/contact' || reqUrl.pathname === '/api/contact/') {
+    if (req.method === 'POST') {
+      try {
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > 64 * 1024) {
+            res.statusCode = 413;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({ ok: false, code: 'BODY_TOO_LARGE', error: 'Payload too large.' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        const raw = Buffer.concat(chunks).toString('utf8');
+        req.body = raw ? JSON.parse(raw) : {};
+      } catch {
+        res.statusCode = 400;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ ok: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }));
+        return;
+      }
+    }
+    return contactHandler(req, res);
+  }
+
+  let pathname = decodeURIComponent(reqUrl.pathname);
+  if (pathname === '/') pathname = '/index.html';
+
+  const safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
+  const fullPath = path.join(ROOT_DIR, safePath);
+
+  if (!fullPath.startsWith(ROOT_DIR)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+
+  fs.stat(fullPath, (err, stat) => {
+    if (err || !stat.isFile()) {
+      res.writeHead(404);
+      res.end('Not Found');
+      return;
+    }
+    const ext = path.extname(fullPath).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    fs.createReadStream(fullPath).pipe(res);
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`Portfolio dev server running at http://localhost:${PORT}`);
+});
