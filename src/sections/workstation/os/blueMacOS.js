@@ -594,15 +594,6 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
               <span class="resume-preview__btn-ico" aria-hidden="true">${ICONS.download}</span>
               <span>Download PDF</span>
             </a>
-            <a
-              class="os-btn os-btn--sm os-btn--ghost"
-              href="${RESUME_PDF_URL}"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>Open in New Tab</span>
-              <span class="resume-preview__btn-ico" aria-hidden="true">${ICONS.external}</span>
-            </a>
           </div>
         </div>
         <div class="resume-preview__stage">
@@ -616,7 +607,6 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
               <p>Inline PDF preview isn&rsquo;t available in this browser.</p>
               <div class="resume-preview__fallback-actions">
                 <a class="os-btn os-btn--sm" href="${RESUME_PDF_URL}" download="Sandhya-RJ-CV.pdf">Download PDF</a>
-                <a class="os-btn os-btn--sm os-btn--ghost" href="${RESUME_PDF_URL}" target="_blank" rel="noopener noreferrer">Open in New Tab</a>
               </div>
             </div>
           </object>
