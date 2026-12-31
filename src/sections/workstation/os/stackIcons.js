@@ -329,6 +329,62 @@ export const STACK_ICONS = {
     <circle cx="12" cy="12" r="5" fill="none" stroke="#A78BFA" stroke-width="2"/>
     <path d="M9.6 12.2l1.8 1.8 7.8-8.4" fill="none" stroke="#5B21B6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`,
+
+  sql: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <ellipse cx="12" cy="6.2" rx="7.6" ry="3" fill="#0F766E"/>
+    <path d="M4.4 6.2v5.4c0 1.66 3.4 3 7.6 3s7.6-1.34 7.6-3V6.2" stroke="#0F766E" stroke-width="1.9"/>
+    <path d="M4.4 11.6v5.6c0 1.66 3.4 3 7.6 3s7.6-1.34 7.6-3v-5.6" stroke="#14B8A6" stroke-width="1.9"/>
+  </svg>`,
+
+  langchain: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect width="24" height="24" rx="5" fill="#1C3C3C"/>
+    <path d="M9.5 14.5l-1.4 1.4a2.8 2.8 0 0 1-4-4l2.1-2.1a2.8 2.8 0 0 1 4 0" stroke="#5EEAD4" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M14.5 9.5l1.4-1.4a2.8 2.8 0 0 1 4 4l-2.1 2.1a2.8 2.8 0 0 1-4 0" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round"/>
+    <line x1="9.6" y1="14.4" x2="14.4" y2="9.6" stroke="#99F6E4" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>`,
+
+  pytorch: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M16.95 7.05a7 7 0 1 1-9.9 0l4.95-4.95v3.2" stroke="#EE4C2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="15.2" cy="5.6" r="1.45" fill="#EE4C2C"/>
+  </svg>`,
+
+  nextjs: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" fill="#111111"/>
+    <path d="M8.4 16.4V7.6l8.9 11.4" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <line x1="15.6" y1="7.6" x2="15.6" y2="13.2" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round"/>
+  </svg>`,
+
+  rest: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect width="24" height="24" rx="5" fill="#0369A1"/>
+    <path d="M7.8 9.2L5 12l2.8 2.8M16.2 9.2L19 12l-2.8 2.8M13.5 7.6l-3 8.8" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  mongodb: `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12.2 2.4c1.9 2.6 5.2 6.1 5.2 10.6 0 4-2.4 6.6-4.7 7.8l-.5 1.4-.5-1.4C9.4 19.6 7 17 7 13c0-4.5 3.3-8 5.2-10.6z" fill="#10AA50"/>
+    <path d="M12.2 4.6v15.4" stroke="#D1FAE5" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>`,
+
+  cicd: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M18.4 8.2A7.2 7.2 0 0 0 6.2 7.6" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
+    <polyline points="18.6 4.4 18.8 8.4 14.8 8.4" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M5.6 15.8a7.2 7.2 0 0 0 12.2.6" stroke="#0EA5E9" stroke-width="2" stroke-linecap="round"/>
+    <polyline points="5.4 19.6 5.2 15.6 9.2 15.6" stroke="#0EA5E9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  langfuse: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect width="24" height="24" rx="5" fill="#111827"/>
+    <path d="M6.5 16.5V7.5h2.2v6.9h4.6v2.1H6.5z" fill="#FFFFFF"/>
+    <circle cx="16.4" cy="9.2" r="2.2" fill="#38BDF8"/>
+    <path d="M14.2 16.5l4.4-4.4" stroke="#38BDF8" stroke-width="1.9" stroke-linecap="round"/>
+  </svg>`,
+
+  whisper: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect width="24" height="24" rx="5" fill="#0F172A"/>
+    <line x1="6.5" y1="10" x2="6.5" y2="14" stroke="#60A5FA" stroke-width="2" stroke-linecap="round"/>
+    <line x1="10.2" y1="7" x2="10.2" y2="17" stroke="#93C5FD" stroke-width="2" stroke-linecap="round"/>
+    <line x1="13.8" y1="5.5" x2="13.8" y2="18.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+    <line x1="17.5" y1="9" x2="17.5" y2="15" stroke="#60A5FA" stroke-width="2" stroke-linecap="round"/>
+  </svg>`,
 };
 
 export function renderStackIcon(key) {

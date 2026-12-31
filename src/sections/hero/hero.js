@@ -2,8 +2,9 @@ import { createFlutedBg } from './flutedBg.js';
 import { createAvatarHead } from './avatarHead.js';
 import { attachLiquidGlass } from './liquidGlassButton.js';
 
-const RESUME_PDF_URL = null;
-const RESUME_TOAST_MESSAGE = 'Resume PDF uploading soon — explore builds inside Workstation';
+const RESUME_PDF_URL = '/public/assets/resume/Sandhya-RJ-CV.pdf';
+const RESUME_PDF_VIEW_URL = `${RESUME_PDF_URL}#view=FitH&toolbar=1`;
+const RESUME_TOAST_MESSAGE = 'Resume PDF ready';
 const RESUME_TOAST_MS = 3500;
 
 function formatIstClock(date = new Date()) {
@@ -54,14 +55,76 @@ export function initHero(
   const contactBtn = heroEl.querySelector('#hud-contact-btn');
   const workstationBtn = heroEl.querySelector('#hero-workstation-btn');
   const navItems = Array.from(heroEl.querySelectorAll('.hud-nav__item'));
+  const resumeModal = document.getElementById('hero-resume-modal');
+  const resumeViewer = document.getElementById('hero-resume-viewer');
+  const resumeNavBtn = heroEl.querySelector('.hud-nav__item[data-nav="resume"]');
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let isNight = document.documentElement.getAttribute('data-theme') === 'night';
   let stagePaused = false;
+  let resumeOpen = false;
   let thoughtTimer = 0;
   let toastTimer = 0;
   let clockTimer = 0;
+
+  const openResumeModal = () => {
+    if (!resumeModal || !resumeViewer) {
+      window.open(RESUME_PDF_URL, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (resumeOpen) return;
+    resumeOpen = true;
+    resumeViewer.innerHTML = `
+      <object
+        class="resume-modal__object"
+        data="${RESUME_PDF_VIEW_URL}"
+        type="application/pdf"
+        aria-label="Sandhya RJ Resume PDF"
+      >
+        <div class="resume-modal__fallback">
+          <p>Inline PDF preview isn&rsquo;t available in this browser.</p>
+          <div class="resume-modal__fallback-actions">
+            <a class="resume-modal__btn resume-modal__btn--primary" href="${RESUME_PDF_URL}" download="Sandhya-RJ-CV.pdf">Download PDF</a>
+            <a class="resume-modal__btn" href="${RESUME_PDF_URL}" target="_blank" rel="noopener noreferrer">Open in New Tab</a>
+          </div>
+        </div>
+      </object>
+    `;
+    resumeModal.setAttribute('aria-hidden', 'false');
+    resumeModal.classList.add('is-open');
+    resumeModal.querySelector('.resume-modal__close')?.focus({ preventScroll: true });
+  };
+
+  const closeResumeModal = ({ restoreFocus = false } = {}) => {
+    if (!resumeModal || !resumeOpen) return;
+    resumeOpen = false;
+    resumeModal.classList.remove('is-open');
+    resumeModal.setAttribute('aria-hidden', 'true');
+    if (resumeViewer) resumeViewer.innerHTML = '';
+    if (restoreFocus) resumeNavBtn?.focus({ preventScroll: true });
+  };
+
+  const onResumeKeyDown = (e) => {
+    if (resumeOpen && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeResumeModal({ restoreFocus: true });
+    }
+  };
+
+  window.addEventListener('keydown', onResumeKeyDown);
+  resumeModal?.querySelectorAll('[data-resume-close]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeResumeModal({ restoreFocus: true });
+    });
+  });
+  ['wheel', 'touchmove'].forEach((evt) => {
+    resumeModal?.addEventListener(evt, (e) => {
+      if (resumeOpen) e.stopPropagation();
+    }, { passive: true });
+  });
 
   const showToast = (message) => {
     if (!toastEl) return;
@@ -192,11 +255,7 @@ export function initHero(
       } else if (action === 'workstation') {
         onEnterWorkstation?.();
       } else if (action === 'resume') {
-        if (RESUME_PDF_URL) {
-          window.open(RESUME_PDF_URL, '_blank', 'noopener,noreferrer');
-        } else {
-          showToast(RESUME_TOAST_MESSAGE);
-        }
+        openResumeModal();
       }
     });
   });
@@ -290,6 +349,8 @@ export function initHero(
       return avatar.getLoadedExpressions();
     },
     dispose() {
+      closeResumeModal();
+      window.removeEventListener('keydown', onResumeKeyDown);
       clearTimeout(thoughtTimer);
       clearTimeout(toastTimer);
       clearInterval(clockTimer);

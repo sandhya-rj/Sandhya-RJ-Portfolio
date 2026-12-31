@@ -1,6 +1,7 @@
 import {
   VSCODE_GITHUB_REPO,
   SPOTIFY_EMBED_URL,
+  RESUME_PDF_URL,
   LINKS,
   ABOUT_PARAGRAPHS,
   ABOUT_MARKDOWN,
@@ -20,6 +21,7 @@ const APP_ICONS_BASE = '/public/assets/logos/apps';
 const APP_LIST = [
   { id: 'projects', label: 'Projects', iconFile: `${APP_ICONS_BASE}/finder.svg` },
   { id: 'about', label: 'About Sandhya', iconFile: `${APP_ICONS_BASE}/about.svg` },
+  { id: 'resume', label: 'Resume', iconFile: `${APP_ICONS_BASE}/resume.svg` },
   { id: 'skills', label: 'Tech Stack', iconFile: `${APP_ICONS_BASE}/skills.svg` },
   { id: 'chrome', label: 'Chrome', iconFile: `${APP_ICONS_BASE}/chrome.svg` },
   { id: 'code', label: 'VS Code', iconFile: `${APP_ICONS_BASE}/vscode.svg` },
@@ -36,6 +38,7 @@ const VSCODE_REPO_NAME = VSCODE_GITHUB_REPO.split('/').pop() || VSCODE_GITHUB_RE
 const WIN_SPECS = {
   projects: { title: 'Projects — Finder', w: 940, h: 580, x: 76, y: 46 },
   about: { title: 'About Sandhya', w: 880, h: 560, x: 108, y: 56 },
+  resume: { title: 'Preview — Sandhya RJ CV.pdf', w: 860, h: 560, x: 120, y: 48 },
   skills: { title: 'Tech Stack', w: 820, h: 530, x: 140, y: 66 },
   chrome: { title: 'Google Chrome', w: 900, h: 550, x: 96, y: 48 },
   code: { title: `Visual Studio Code — ${VSCODE_REPO_NAME}`, w: 920, h: 560, x: 104, y: 52, dark: true },
@@ -112,7 +115,7 @@ function renderProjectDetail(p) {
     <div class="proj-detail">
       <button type="button" class="proj-back" data-proj-back>
         <span class="proj-back__ico">${ICONS.arrowLeft}</span>
-        <span>All Projects</span>
+        <span>Back to Projects</span>
       </button>
       ${renderBanner(p, true)}
       <div class="proj-detail__header">
@@ -123,19 +126,39 @@ function renderProjectDetail(p) {
       <div class="proj-detail__copy">
         ${p.detailParagraphs.map((para) => `<p>${escapeHtml(para)}</p>`).join('')}
       </div>
-      <div class="proj-principle">${escapeHtml(p.principle)}</div>
+      <blockquote class="proj-principle"><strong>The core principle:</strong> ${escapeHtml(p.principle)}</blockquote>
       <div class="proj-stack-strip">
         <span class="proj-stack-strip__label">Main Stack</span>
-        <div class="proj-stack-strip__icons" role="list" aria-label="Main stack technologies">
+        <div class="proj-stack-strip__chips" role="list" aria-label="Main stack technologies">
           ${symbols
             .map(
               (sym) => `
-              <span class="proj-stack-badge" role="listitem" tabindex="0" data-label="${escapeHtml(sym.name)}" aria-label="${escapeHtml(sym.name)}">${renderStackIcon(sym.key)}</span>
+              <span class="proj-stack-chip" role="listitem">
+                <span class="proj-stack-chip__ico" aria-hidden="true">${renderStackIcon(sym.key)}</span>
+                <span>${escapeHtml(sym.name)}</span>
+              </span>
             `
             )
             .join('')}
         </div>
       </div>
+      ${
+        p.githubUrl
+          ? `
+        <div class="proj-detail__links">
+          <a
+            class="os-btn os-btn--sm proj-github-link"
+            href="${escapeHtml(p.githubUrl)}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>${escapeHtml(p.githubLabel || p.githubUrl)}</span>
+            <span class="proj-github-link__ico" aria-hidden="true">${ICONS.external}</span>
+          </a>
+        </div>
+      `
+          : ''
+      }
     </div>
   `;
 }
@@ -161,10 +184,11 @@ function renderExperienceHtml() {
         <h2>Experience</h2>
         <span class="about-pane__dates">${escapeHtml(EXPERIENCE.dates)}</span>
       </div>
-      <div class="exp-role">${escapeHtml(EXPERIENCE.role)}</div>
-      <div class="about-prose">
-        ${EXPERIENCE.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
-      </div>
+      <div class="exp-company">${escapeHtml(EXPERIENCE.company)}</div>
+      <div class="exp-role">${escapeHtml(EXPERIENCE.title)}</div>
+      <ul class="exp-list">
+        ${EXPERIENCE.highlights.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}
+      </ul>
     </div>
   `;
 }
@@ -236,15 +260,23 @@ function mountProjectsGallery(container) {
     container.innerHTML = `
       <div class="proj-grid-head">
         <h2>Projects</h2>
-        <span class="proj-grid-count">4 flagship builds</span>
+        <span class="proj-grid-count">${PROJECTS.length} flagship builds</span>
       </div>
       <div class="proj-grid">
         ${PROJECTS.map(renderProjectCard).join('')}
       </div>
     `;
     container.scrollTop = 0;
+    container.querySelectorAll('[data-proj-card]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        activeId = card.dataset.projCard;
+        render();
+      });
+    });
     container.querySelectorAll('[data-proj-open]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         activeId = btn.dataset.projOpen;
         render();
       });
@@ -338,7 +370,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   let displayScale = 1;
   root.dataset.wallpaper = '0';
 
-  const desktopIcons = ['about', 'projects', 'trash', 'messages'];
+  const desktopIcons = ['about', 'projects', 'resume', 'trash', 'messages'];
 
   root.innerHTML = `
     <div class="macos__bar">
@@ -346,6 +378,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         <span class="macos__brand">${ICONS.apple}<span data-active-app>Finder</span></span>
         <button type="button" class="macos__bar-btn" data-open="projects">Projects</button>
         <button type="button" class="macos__bar-btn" data-open="about">About</button>
+        <button type="button" class="macos__bar-btn" data-open="resume">Resume</button>
         <button type="button" class="macos__bar-btn" data-open="skills">Tech Stack</button>
         <button type="button" class="macos__bar-btn" data-open="terminal">Terminal</button>
         <button type="button" class="macos__bar-btn" data-open="messages">Contact</button>
@@ -401,6 +434,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     <div class="macos__ctx" data-ctx>
       <button type="button" data-ctx-act="projects">Open Projects</button>
       <button type="button" data-ctx-act="about">About Sandhya</button>
+      <button type="button" data-ctx-act="resume">Open Resume</button>
       <button type="button" data-ctx-act="terminal">Open Terminal</button>
       <button type="button" data-ctx-act="wallpaper">Change Wallpaper</button>
       <button type="button" data-ctx-act="reset">Reset Layout</button>
@@ -512,6 +546,9 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
           <button type="button" class="finder__nav-btn" data-aview="education">
             <span class="finder__nav-ico">${ICONS.cap}</span><span>Education</span>
           </button>
+          <button type="button" class="finder__nav-btn" data-open-resume>
+            <span class="finder__nav-ico">${ICONS.fileText}</span><span>Resume</span>
+          </button>
         </aside>
         <section class="finder__main" data-amain></section>
       </div>
@@ -531,7 +568,60 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     body.querySelectorAll('[data-aview]').forEach((b) => {
       b.addEventListener('click', () => render(b.dataset.aview));
     });
+    body.querySelector('[data-open-resume]')?.addEventListener('click', () => {
+      openApp('resume');
+    });
     render('about');
+  }
+
+  /* ---------- Native macOS Preview — Resume PDF Window ---------- */
+  function buildResume(body) {
+    const viewUrl = `${RESUME_PDF_URL}#view=FitH&toolbar=1`;
+    body.innerHTML = `
+      <div class="resume-preview">
+        <div class="resume-preview__toolbar">
+          <div class="resume-preview__file">
+            <span class="resume-preview__ico" aria-hidden="true">${ICONS.fileText}</span>
+            <span class="resume-preview__name">Sandhya RJ CV.pdf</span>
+          </div>
+          <div class="resume-preview__actions">
+            <a
+              class="os-btn os-btn--sm"
+              href="${RESUME_PDF_URL}"
+              download="Sandhya-RJ-CV.pdf"
+            >
+              <span class="resume-preview__btn-ico" aria-hidden="true">${ICONS.download}</span>
+              <span>Download PDF</span>
+            </a>
+            <a
+              class="os-btn os-btn--sm os-btn--ghost"
+              href="${RESUME_PDF_URL}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>Open in New Tab</span>
+              <span class="resume-preview__btn-ico" aria-hidden="true">${ICONS.external}</span>
+            </a>
+          </div>
+        </div>
+        <div class="resume-preview__stage">
+          <object
+            class="resume-preview__object"
+            data="${viewUrl}"
+            type="application/pdf"
+            aria-label="Sandhya RJ CV.pdf"
+          >
+            <div class="resume-preview__fallback">
+              <p>Inline PDF preview isn&rsquo;t available in this browser.</p>
+              <div class="resume-preview__fallback-actions">
+                <a class="os-btn os-btn--sm" href="${RESUME_PDF_URL}" download="Sandhya-RJ-CV.pdf">Download PDF</a>
+                <a class="os-btn os-btn--sm os-btn--ghost" href="${RESUME_PDF_URL}" target="_blank" rel="noopener noreferrer">Open in New Tab</a>
+              </div>
+            </div>
+          </object>
+        </div>
+      </div>
+    `;
   }
 
   /* ---------- Standalone Tech Stack Window ---------- */
@@ -847,16 +937,18 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       if (!lc) return;
       if (lc === 'help') {
         println(
-          'Commands: help, whoami, ls, projects, cat <litmus|tangled|dictlo|rover|about|experience>, experience, skills, about, contact, github, linkedin, email, neofetch, date, clear, open <app>'
+          'Commands: help, whoami, ls, projects, cat <litmus|dictlo|tangled|about|experience|stack>, experience, skills, resume, about, contact, github, linkedin, email, neofetch, date, clear, open <app>'
         );
       } else if (lc === 'whoami') {
-        println('sandhya-rj — Software Engineer Intern at SNS Square');
+        println(`sandhya-rj — ${EXPERIENCE.title} at ${EXPERIENCE.company}`);
       } else if (lc === 'ls') {
-        println('litmus.md  tangled.md  dictlo.md  rover.md  about.md  experience.md  stack.json');
+        println('litmus.md  dictlo.md  tangled.md  about.md  experience.md  stack.json  Sandhya-RJ-CV.pdf');
       } else if (lc === 'projects') {
         PROJECTS.forEach((p) => println(`${p.order}. ${p.title} — ${p.subtitle}`));
       } else if (lc === 'experience') {
-        println(`\n${EXPERIENCE.role} (${EXPERIENCE.dates})\n\n${EXPERIENCE.paragraphs.join('\n\n')}\n`);
+        println(
+          `\n${EXPERIENCE.company} — ${EXPERIENCE.title} (${EXPERIENCE.dates})\n\n${EXPERIENCE.highlights.map((h) => `• ${h}`).join('\n\n')}\n`
+        );
       } else if (lc === 'skills') {
         println('');
         TECH_STACK.forEach((g) => {
@@ -865,17 +957,22 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         println('');
       } else if (lc === 'about') {
         println(`\n${ABOUT_PARAGRAPHS.map((p) => p.replace(/\*\*/g, '')).join('\n\n')}\n`);
+      } else if (lc === 'resume') {
+        openApp('resume');
+        println('Opening Preview — Sandhya RJ CV.pdf...');
       } else if (lc.startsWith('cat ')) {
         const key = lc.slice(4).replace(/\.md$/, '').trim();
         const p = PROJECTS.find((x) => x.id === key);
         if (p) {
           println(
-            `\n${p.order}. ${p.title}\n${p.subtitle}\n\n${p.detailParagraphs.join('\n\n')}\n\n${p.principle}\n\nMain Stack: ${p.stack}\n`
+            `\n${p.order}. ${p.title}\n${p.subtitle}\n\n${p.detailParagraphs.join('\n\n')}\n\nThe core principle: ${p.principle}\n\nMain Stack: ${p.stack}\nLink: ${p.githubUrl}\n`
           );
         } else if (key === 'about') {
           println(`\n${ABOUT_PARAGRAPHS.map((x) => x.replace(/\*\*/g, '')).join('\n\n')}\n`);
         } else if (key === 'experience') {
-          println(`\n${EXPERIENCE.role} (${EXPERIENCE.dates})\n\n${EXPERIENCE.paragraphs.join('\n\n')}\n`);
+          println(
+            `\n${EXPERIENCE.company} — ${EXPERIENCE.title} (${EXPERIENCE.dates})\n\n${EXPERIENCE.highlights.map((h) => `• ${h}`).join('\n\n')}\n`
+          );
         } else if (key === 'stack' || key === 'stack.json') {
           println(STACK_JSON);
         } else {
@@ -893,7 +990,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
         println(new Date().toString());
       } else if (lc === 'neofetch') {
         println(
-          `sandhya@workstation-01\n----------------------\nOS: Ice-Blue macOS\nRole: ${EXPERIENCE.role}\nEducation: ${EDUCATION.status} ${EDUCATION.degree}\nProjects: 01. LITMUS  02. TANGLED  03. DICTLO  04. ROVER\nShell: zsh\nContact: ${LINKS.email}`
+          `sandhya@workstation-01\n----------------------\nOS: Ice-Blue macOS\nRole: ${EXPERIENCE.role}\nEducation: ${EDUCATION.status} ${EDUCATION.degree}\nProjects: ${PROJECTS.map((p) => `${p.order}. ${p.title}`).join('  ')}\nShell: zsh\nContact: ${LINKS.email}`
         );
       } else if (lc.startsWith('open ')) {
         const target = lc.slice(5).trim();
@@ -1166,6 +1263,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     const body = win.querySelector('[data-body]');
     if (id === 'projects') buildProjects(body);
     else if (id === 'about') buildAbout(body);
+    else if (id === 'resume') buildResume(body);
     else if (id === 'skills') buildSkills(body);
     else if (id === 'chrome') buildChrome(body);
     else if (id === 'code') buildCode(body);
@@ -1330,6 +1428,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
       ctxEl.classList.remove('is-open');
       if (act === 'projects') openApp('projects');
       else if (act === 'about') openApp('about');
+      else if (act === 'resume') openApp('resume');
       else if (act === 'terminal') openApp('terminal');
       else if (act === 'wallpaper') cycleWallpaper();
       else if (act === 'reset') closeAll();

@@ -3259,3 +3259,237 @@
 .macos.is-mobile .settings-walls {
   grid-template-columns: repeat(2, 1fr);
 }
+
+/* ---------- Clickable Project Cards, Core Principle Blockquote, Stack Chips & GitHub Link ---------- */
+.proj-card[data-proj-card] {
+  cursor: pointer;
+}
+
+.proj-principle {
+  margin: 18px 0 0;
+  padding: 13px 16px;
+  border-radius: 11px;
+  background: rgba(226, 239, 255, 0.72);
+  border: 1px solid rgba(64, 128, 214, 0.28);
+  border-left: 3px solid #2f78de;
+  color: #0c2b59;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+
+.proj-principle strong {
+  font-weight: 700;
+  color: #082047;
+}
+
+.proj-stack-strip__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.proj-stack-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(242, 247, 253, 0.96);
+  border: 1px solid rgba(135, 172, 214, 0.34);
+  color: #163256;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.proj-stack-chip__ico {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.proj-stack-chip__ico svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.proj-detail__links {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.proj-github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.proj-github-link__ico {
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.proj-github-link__ico svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- Experience Highlights List ---------- */
+.exp-company {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #0b1b32;
+  margin-bottom: 2px;
+}
+
+.exp-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: #1e3554;
+}
+
+.exp-list li {
+  padding-left: 2px;
+}
+
+.exp-list li::marker {
+  color: #2f78de;
+}
+
+/* ---------- Native macOS Preview — Resume PDF Window ---------- */
+.resume-preview {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #edf3fa;
+}
+
+.resume-preview__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: rgba(235, 243, 252, 0.92);
+  border-bottom: 1px solid rgba(15, 38, 72, 0.10);
+}
+
+.resume-preview__file {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0b1b32;
+}
+
+.resume-preview__ico {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  color: #2f78de;
+  flex: none;
+}
+
+.resume-preview__ico svg {
+  width: 15px;
+  height: 15px;
+}
+
+.resume-preview__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-preview__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.resume-preview__btn-ico {
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.resume-preview__btn-ico svg {
+  width: 13px;
+  height: 13px;
+}
+
+.resume-preview__stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #e3ebf5;
+}
+
+.resume-preview__object {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  border: 0;
+  display: block;
+}
+
+.resume-preview__fallback {
+  height: 100%;
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+  color: #1e3554;
+  font-size: 13px;
+}
+
+.resume-preview__fallback p {
+  margin: 0;
+}
+
+.resume-preview__fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.macos.is-mobile .resume-preview__toolbar {
+  flex-wrap: wrap;
+  padding: 8px 10px;
+}
+
+.macos.is-mobile .resume-preview__actions {
+  width: 100%;
+  justify-content: flex-end;
+}
