@@ -760,8 +760,12 @@ html[data-theme="night"] .icon-sun { display: none; }
 
   .hero__thought {
     top: max(96px, calc(30% - 156px));
+    max-width: calc(100vw - 32px);
     padding: 7px 15px;
+    border-radius: 20px;
     font-size: 12px;
+    white-space: normal;
+    text-align: center;
   }
 
   .hero__left-col {

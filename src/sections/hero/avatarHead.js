@@ -8,12 +8,13 @@ const DEPTH_SCALE = 0.34;
 const IDLE_DOWN_SEC = 8.0;
 
 const THOUGHTS = [
-  "welcome to sandy's world",
-  'no vague chatbots in here',
-  'yes, the apps inside the mac actually work',
-  'click explore systems to see what i built',
-  'strictly roblox on weekends — @sandythebrat',
+  'the apps inside the Mac actually work',
+  "go click Open Workstation, it's cooler in there",
+  'the Contact app hits my real inbox',
+  "add @sandythebrat if you're here for Roblox",
   "okay that's enough poking, go look around",
+  "seriously, the Projects tab won't bite",
+  'still poking? fine, hi again.',
 ];
 
 const VERTEX_SHADER = /* glsl */ `

@@ -1,5 +1,5 @@
 const CONTACT_EMAIL = 'sandhyarj777@gmail.com';
-const AVATAR_SRC = '/public/assets/head/my-head-cutout.png';
+const AVATAR_SRC = '/public/assets/head/contact-avatar-256.png';
 const MIN_MESSAGE_LENGTH = 10;
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_INVALID_ATTEMPTS = 3;
@@ -84,8 +84,8 @@ export function buildContactMessages(body) {
               class="msg-card__avatar"
               src="${AVATAR_SRC}"
               alt="Sandhya RJ"
-              width="44"
-              height="44"
+              width="48"
+              height="48"
               decoding="async"
             />
           </div>

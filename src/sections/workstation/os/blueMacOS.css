@@ -670,21 +670,21 @@
 }
 
 .msg-card__avatar-ring {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   overflow: hidden;
   background: linear-gradient(145deg, #e7f2ff, #cfe4fc);
-  border: 1.5px solid rgba(255, 255, 255, 0.96);
-  box-shadow: 0 4px 12px -4px rgba(14, 52, 112, 0.22);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.96), 0 4px 12px -4px rgba(14, 52, 112, 0.22);
   flex: none;
 }
 
 .msg-card__avatar {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
   object-fit: cover;
-  object-position: center 18%;
+  object-position: center;
   image-rendering: auto;
   display: block;
 }
