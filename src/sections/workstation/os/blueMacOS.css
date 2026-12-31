@@ -67,15 +67,23 @@
   left: 8px !important;
   top: 38px !important;
   width: calc(100vw - 16px) !important;
-  height: calc(100svh - 118px) !important;
+  height: calc(100svh - 118px - env(safe-area-inset-bottom)) !important;
   min-height: 0;
 }
 
 .macos.is-mobile .macos__dock {
+  bottom: max(10px, env(safe-area-inset-bottom));
   max-width: calc(100vw - 16px);
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   gap: 6px;
   padding: 6px 8px;
+}
+
+.macos.is-mobile .macos__dock::-webkit-scrollbar {
+  display: none;
 }
 
 .macos.is-mobile .macos__dock-btn {
@@ -106,11 +114,18 @@
   width: 100%;
   flex-direction: row;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   border-right: 0;
   border-bottom: 1px solid rgba(120, 155, 196, 0.25);
   padding: 6px 8px;
   gap: 6px;
   align-items: center;
+}
+
+.macos.is-mobile .finder__side::-webkit-scrollbar {
+  display: none;
 }
 
 .macos.is-mobile .finder__side-label {
@@ -133,6 +148,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
+  white-space: nowrap;
   background: rgba(244, 249, 255, 0.64);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -167,6 +184,22 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  white-space: nowrap;
+}
+
+.macos__bar-left {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.macos__bar-right {
+  flex: none;
+}
+
+.macos__bar-right [data-macos-clock] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .macos__bar-btn {
@@ -180,6 +213,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .macos__bar-btn:hover { background: rgba(47, 120, 222, 0.15); }
@@ -190,9 +225,20 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-.macos__brand svg { width: 12px; height: 14px; }
+.macos__brand [data-active-app] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.macos__brand svg { width: 12px; height: 14px; flex: none; }
 
 /* Control Center Quick-Drop */
 .macos__cc {
@@ -1428,17 +1474,27 @@
 
 .proj-card__foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 10px 12px;
   padding-top: 8px;
   border-top: 1px solid rgba(135, 172, 214, 0.22);
 }
 
 .proj-logos {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.proj-card__foot .os-btn {
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .proj-logo {
@@ -1761,26 +1817,6 @@
   object-fit: cover;
   object-position: center 16%;
   image-rendering: auto;
-}
-
-.macos.is-mobile .about-me__layout {
-  flex-direction: column-reverse;
-  align-items: center;
-  gap: 18px;
-}
-
-.macos.is-mobile .about-me__media {
-  flex: none;
-  width: 100%;
-  max-width: 192px;
-}
-
-.macos.is-mobile .about-me__photo-sticky {
-  position: static;
-}
-
-.macos.is-mobile .about-me__text {
-  width: 100%;
 }
 
 @media (max-width: 640px) {
@@ -3777,4 +3813,61 @@
 .macos.is-mobile .resume-preview__actions {
   width: 100%;
   justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .macos.is-mobile .macos__bar {
+    padding: 0 10px;
+    font-size: 11.5px;
+    gap: 6px;
+  }
+
+  .macos.is-mobile .macos__bar-left,
+  .macos.is-mobile .macos__bar-right {
+    gap: 6px;
+  }
+
+  .macos.is-mobile .macos__bar-right > span[aria-hidden="true"] {
+    display: none;
+  }
+
+  .macos.is-mobile .macos__bar-btn {
+    padding: 2px 5px;
+  }
+
+  .macos.is-mobile [data-desk-return] {
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+
+  .macos.is-mobile .os-btn,
+  .macos.is-mobile .os-btn--sm {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+  }
+
+  .macos.is-mobile .msg-shell {
+    padding: 10px 10px 10px;
+    gap: 8px;
+  }
+
+  .macos.is-mobile .msg-card__composer {
+    padding: 8px 10px;
+  }
+
+  .macos.is-mobile .msg-card__input {
+    height: 40px;
+    font-size: 14px;
+  }
+
+  .macos.is-mobile .msg-card__send {
+    width: 40px;
+    height: 40px;
+  }
+
+  .macos.is-mobile .msg-card__send svg {
+    width: 17px;
+    height: 17px;
+  }
 }

@@ -826,6 +826,62 @@ html[data-theme="night"] .icon-sun { display: none; }
   }
 }
 
+@media (max-width: 768px) {
+  .hero {
+    min-height: 100svh;
+    min-height: 100dvh;
+  }
+
+  .hero__chrome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: clamp(320px, 47svh, 460px);
+    padding-bottom: max(76px, calc(env(safe-area-inset-bottom) + 64px));
+    box-sizing: border-box;
+  }
+
+  .hero__left-col,
+  .hero__right-col {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    justify-content: flex-start;
+  }
+
+  .hero__left-col {
+    width: min(440px, calc(100vw - 36px));
+    margin-inline: auto;
+    align-items: center;
+    text-align: center;
+  }
+
+  .hero__name {
+    margin: 12px 0 0;
+    font-size: min(48px, 12.2vw);
+  }
+
+  .hero__thesis {
+    margin: 12px auto 0;
+    max-width: 32ch;
+    font-size: 14.5px;
+    line-height: 1.52;
+  }
+
+  .hero__right-col {
+    margin-top: 24px;
+    align-items: center;
+  }
+
+  .hero__cta {
+    min-height: 48px;
+    padding: 0 22px 0 26px;
+  }
+}
+
 @media (max-width: 767px) {
   .hud-brand {
     order: 1;
@@ -885,6 +941,81 @@ html[data-theme="night"] .icon-sun { display: none; }
     text-wrap: balance;
   }
 
+}
+
+@media (max-width: 480px) {
+  .hero__chrome {
+    padding-top: clamp(320px, 48svh, 420px);
+    padding-bottom: max(72px, calc(env(safe-area-inset-bottom) + 60px));
+  }
+
+  .hero__name {
+    margin: 10px 0 0;
+    font-size: min(44px, 11.8vw);
+  }
+
+  .hero__thesis {
+    margin: 11px auto 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .hero__right-col {
+    margin-top: 24px;
+  }
+
+  .hero__thought {
+    max-width: calc(100vw - 28px);
+    padding: 7px 14px;
+    font-size: 12px;
+    line-height: 1.32;
+  }
+}
+
+@media (max-width: 768px) and (max-height: 740px) {
+  .hero__avatar {
+    transform: scale(0.9) translateY(-2%);
+  }
+
+  .hero__aura {
+    top: 28%;
+  }
+
+  .hero__head-hit {
+    top: 28%;
+    width: 144px;
+    height: 186px;
+  }
+
+  .hero__thought {
+    top: max(88px, calc(28% - 134px));
+  }
+
+  .hero__chrome {
+    padding-top: clamp(270px, 44.5svh, 316px);
+    padding-bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px));
+  }
+
+  .hero__name {
+    margin: 6px 0 0;
+    font-size: min(40px, 11vw);
+  }
+
+  .hero__thesis {
+    margin: 8px auto 0;
+    font-size: 13.5px;
+    line-height: 1.46;
+  }
+
+  .hero__right-col {
+    margin-top: 22px;
+  }
+
+  .hero__cta {
+    min-height: 46px;
+    padding: 0 20px 0 24px;
+    font-size: 13.5px;
+  }
 }
 
 /* Narrowest phones: keep brand, status and contact on one row */

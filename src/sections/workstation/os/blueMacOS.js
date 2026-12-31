@@ -487,12 +487,22 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
 
   const updateClock = () => {
     const now = new Date();
-    const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    clockEl.textContent = `${dateStr}  ${timeStr}`;
+    const isCompactPhone = window.innerWidth <= 480;
+    const timeStr = now.toLocaleTimeString([], {
+      hour: isCompactPhone ? 'numeric' : '2-digit',
+      minute: '2-digit',
+    });
+    if (isCompactPhone) {
+      const shortDate = now.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      clockEl.textContent = `${shortDate} · ${timeStr}`;
+    } else {
+      const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      clockEl.textContent = `${dateStr}  ${timeStr}`;
+    }
   };
   updateClock();
   const clockId = setInterval(updateClock, 15000);
+  window.addEventListener('resize', updateClock, { passive: true });
 
   function syncDockDots() {
     root.querySelectorAll('[data-dock]').forEach((btn) => {
@@ -1379,6 +1389,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     setMobileMode(mobile) {
       root.classList.toggle('is-mobile', Boolean(mobile));
       deskReturnBtn.style.display = mobile ? 'inline-flex' : 'none';
+      updateClock();
       requestAnimationFrame(() => floraWallpaper.resize());
     },
     pause() {
@@ -1390,6 +1401,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
     getOpenApps: () => [...windows.keys()],
     dispose() {
       clearInterval(clockId);
+      window.removeEventListener('resize', updateClock);
       floraWallpaper.dispose();
     },
   };

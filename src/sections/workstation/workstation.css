@@ -234,6 +234,18 @@
   transform: translateY(10px);
 }
 
+@media (min-width: 900px) and (max-width: 1366px) and (max-height: 760px) {
+  .ws-wake-pill {
+    bottom: max(20px, calc(env(safe-area-inset-bottom) + 16px));
+    left: calc(50% - 108px);
+    right: auto;
+    margin-inline: 0;
+    width: 144px;
+    height: 46px;
+    font-size: 13.5px;
+  }
+}
+
 @media (max-width: 640px) {
   .ws-hud__topleft {
     gap: 10px;

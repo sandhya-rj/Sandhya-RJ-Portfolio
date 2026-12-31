@@ -46,12 +46,12 @@ export const EXPERIENCE = {
 export const EXPERIENCE_MARKDOWN = `# experience.md\n\n## ${EXPERIENCE.company} — ${EXPERIENCE.title}\n${EXPERIENCE.dates}\n\n${EXPERIENCE.highlights.map((h) => `- ${h}`).join('\n')}\n`;
 
 export const EDUCATION = {
-  degree: 'B.E. Computer Science and Engineering',
-  status: 'Pre final year',
-  institution: 'SNS College of Engineering / Technology',
-  location: 'Coimbatore, IN',
+  degree: 'B.E. in Computer Science and Engineering',
+  status: 'Class of 2028',
+  institution: 'SNS College of Engineering',
+  location: 'Coimbatore, India',
   notes:
-    'Focused on computer science fundamentals, systems programming, software engineering, and applied AI architectures alongside full time engineering internship work.',
+    'Balancing CS coursework with shipping production software at SNS Square and building private, verifiable AI tools.',
 };
 
 export const PROJECTS = [
@@ -229,7 +229,7 @@ export const STACK_JSON = JSON.stringify(
     company: EXPERIENCE.company,
     role: EXPERIENCE.title,
     dates: EXPERIENCE.dates,
-    education: `${EDUCATION.status} ${EDUCATION.degree}, ${EDUCATION.institution}`,
+    education: `${EDUCATION.status}, ${EDUCATION.degree}, ${EDUCATION.institution}, ${EDUCATION.location}`,
     stack: Object.fromEntries(TECH_STACK.map((g) => [g.category, g.items.map((item) => item.name)])),
     projects: PROJECTS.map((p) => `${p.order}. ${p.title}`),
     links: {
