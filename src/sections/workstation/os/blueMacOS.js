@@ -171,8 +171,22 @@ function renderAboutMeHtml() {
         <h2>About Me</h2>
         <span class="about-pane__file">about.md</span>
       </div>
-      <div class="about-prose about-prose--plain">
-        ${ABOUT_PARAGRAPHS.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+      <div class="about-me__layout">
+        <div class="about-prose about-prose--plain about-me__text">
+          ${ABOUT_PARAGRAPHS.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+        </div>
+        <aside class="about-me__media" aria-label="Portrait of Sandhya RJ">
+          <div class="about-me__photo-sticky">
+            <figure class="about-me__photo-card">
+              <img
+                class="about-me__photo"
+                src="/public/assets/about/portfolio-pic.jpeg"
+                alt="Sandhya RJ"
+                decoding="async"
+              />
+            </figure>
+          </div>
+        </aside>
       </div>
     </div>
   `;

@@ -1717,6 +1717,94 @@
   font-weight: 400 !important;
 }
 
+.about-me__layout {
+  display: flex;
+  align-items: stretch;
+  gap: 26px;
+}
+
+.about-me__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.about-me__media {
+  flex: 0 0 212px;
+  width: 212px;
+  display: flex;
+  flex-direction: column;
+}
+
+.about-me__photo-sticky {
+  position: sticky;
+  top: max(16px, calc(50% - 140px));
+}
+
+.about-me__photo-card {
+  margin: 0;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  padding: 5px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.09);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.about-me__photo {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 11px;
+  object-fit: cover;
+  object-position: center 16%;
+  image-rendering: auto;
+}
+
+.macos.is-mobile .about-me__layout {
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 18px;
+}
+
+.macos.is-mobile .about-me__media {
+  flex: none;
+  width: 100%;
+  max-width: 192px;
+}
+
+.macos.is-mobile .about-me__photo-sticky {
+  position: static;
+}
+
+.macos.is-mobile .about-me__text {
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .about-me__layout {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .about-me__media {
+    flex: none;
+    width: 100%;
+    max-width: 192px;
+  }
+
+  .about-me__photo-sticky {
+    position: static;
+  }
+
+  .about-me__text {
+    width: 100%;
+  }
+}
+
 .exp-role {
   margin-bottom: 12px;
   font-size: 15.5px;
