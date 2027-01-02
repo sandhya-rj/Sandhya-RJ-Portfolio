@@ -8,6 +8,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif&display=swap">
+  <link rel="preload" as="image" type="image/webp" fetchpriority="high" href="/public/assets/head/my-head-cutout.webp">
+  <link rel="preload" as="image" type="image/webp" href="/public/assets/head/my-head-depth.webp">
+  <link rel="preload" as="image" type="image/webp" href="/public/assets/head/expressions/eyes-atlas.webp">
+  <link rel="preload" as="image" type="image/webp" href="/public/assets/head/expressions/mouth-atlas.webp">
+  <link rel="modulepreload" href="/src/core/stageDirector.js">
+  <link rel="modulepreload" href="/src/sections/hero/hero.js">
+  <link rel="modulepreload" href="/src/sections/hero/flutedBg.js">
+  <link rel="modulepreload" href="/src/sections/hero/glassPills.js">
+  <link rel="modulepreload" href="/src/sections/hero/liquidGlassButton.js">
+  <link rel="modulepreload" href="/src/sections/hero/avatarHead.js">
+  <link rel="modulepreload" href="/src/sections/hero/renderQuality.js">
+  <link rel="modulepreload" href="/public/vendor/three.module.js">
+  <link rel="modulepreload" href="/public/vendor/three.core.js">
   <link rel="stylesheet" href="/src/styles/tokens.css">
   <link rel="stylesheet" href="/src/sections/hero/liquidGlass.css">
   <link rel="stylesheet" href="/src/sections/hero/hero.css">
@@ -37,7 +50,8 @@
         </div>
       </div>
 
-      <div class="ws-hud__clock" id="ws-hud-clock">10:04</div>
+      <div class="ws-hud__clock" id="ws-hud-clock"></div>
+      <script>(function(){var e=document.getElementById('ws-hud-clock');if(e)e.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});})();</script>
 
       <button type="button" class="ws-wake-pill" id="ws-wake-pill"><span class="ws-pill__label">Wake display</span></button>
     </div>
@@ -67,7 +81,8 @@
         </nav>
 
         <div class="hud-cluster">
-          <div class="hud-pill hud-clock"><span id="hud-clock" aria-live="off">Tue 22 Dec, 11:18</span></div>
+          <div class="hud-pill hud-clock"><span id="hud-clock" aria-live="off"></span></div>
+          <script>(function(){var e=document.getElementById('hud-clock');if(!e)return;var d=new Date();try{var f=function(o){return new Intl.DateTimeFormat('en-GB',Object.assign({timeZone:'Asia/Kolkata'},o)).format(d);};e.textContent=f({weekday:'short'})+' '+f({day:'2-digit'})+' '+f({month:'short'})+', '+f({hour:'2-digit',minute:'2-digit',hour12:false});}catch(_){e.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}})();</script>
           <div class="hud-pill hud-status" aria-label="Availability status">
             <span class="hud-status__dot" aria-hidden="true"></span>
             <span class="hud-status__text">Available for Work</span>

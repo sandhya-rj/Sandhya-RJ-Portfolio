@@ -273,7 +273,16 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
       tilt: [0, 0],
       press: 0,
       hover: 0,
+      rect: null,
     }));
+
+  let viewRect = null;
+  let rectsDirty = true;
+  const markDirty = () => {
+    rectsDirty = true;
+  };
+  window.addEventListener('resize', markDirty, { passive: true });
+  document.fonts?.ready?.then(markDirty);
 
   let pointer = null;
   let opacity = 1;
@@ -321,7 +330,14 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
       if (Math.abs(targetOpacity - opacity) < 0.004) opacity = targetOpacity;
       if (opacity === 0) return;
 
-      const view = canvas.getBoundingClientRect();
+      if (rectsDirty || !viewRect) {
+        viewRect = canvas.getBoundingClientRect();
+        states.forEach((state) => {
+          state.rect = state.el.getBoundingClientRect();
+        });
+        rectsDirty = false;
+      }
+      const view = viewRect;
       if (!view.width || !view.height) return;
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -331,8 +347,8 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
 
       const visible = [];
       states.forEach((state) => {
-        const r = state.el.getBoundingClientRect();
-        if (r.width < 2 || r.height < 2) return;
+        const r = state.rect;
+        if (!r || r.width < 2 || r.height < 2) return;
         animate(state, r, dt);
         visible.push({
           state,
@@ -368,6 +384,7 @@ export function createGlassPills(gl, pills, { reducedMotion = false } = {}) {
     },
     dispose() {
       window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('resize', markDirty);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       material.dispose();
       gl.deleteTexture(backdrop);

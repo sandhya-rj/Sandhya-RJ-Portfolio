@@ -166,6 +166,15 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     new THREE.Vector3(),
     new THREE.Vector3(),
   ];
+  const heroLockPoseOut = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+  const monitorPoseOut = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+  const rectQuadOut = [
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+  ];
+  const rectOut = { x: 0, y: 0, width: 1, height: 1, quad: rectQuadOut };
 
   const updateHudClock = () => {
     if (!hudClock) return;
@@ -182,10 +191,9 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     const dist = Math.max(0.28, Math.min(distV, distH) * 0.985);
     const targetY = SCREEN_SPEC.centerY;
 
-    return {
-      pos: new THREE.Vector3(0, targetY, SCREEN_Z + dist),
-      target: new THREE.Vector3(0, targetY, SCREEN_Z),
-    };
+    heroLockPoseOut.pos.set(0, targetY, SCREEN_Z + dist);
+    heroLockPoseOut.target.set(0, targetY, SCREEN_Z);
+    return heroLockPoseOut;
   }
 
   function computeMonitorPose() {
@@ -199,28 +207,21 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     const dist = (vh * unitsPerPx) / (2 * Math.tan(vFov / 2));
     const x = (vw * 0.5 - (rect.left + rect.width * 0.5)) * unitsPerPx;
     const y = SCREEN_SPEC.centerY + (rect.top + rect.height * 0.5 - vh * 0.5) * unitsPerPx;
-    return {
-      pos: new THREE.Vector3(x, y, SCREEN_Z + dist),
-      target: new THREE.Vector3(x, y, SCREEN_Z),
-    };
+    monitorPoseOut.pos.set(x, y, SCREEN_Z + dist);
+    monitorPoseOut.target.set(x, y, SCREEN_Z);
+    return monitorPoseOut;
   }
 
   function getScreenViewportRect() {
     if (!camera) {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      return {
-        x: 0,
-        y: 0,
-        width: w,
-        height: h,
-        quad: [
-          { x: 0, y: 0 },
-          { x: w, y: 0 },
-          { x: w, y: h },
-          { x: 0, y: h },
-        ],
-      };
+      rectQuadOut[0].x = 0; rectQuadOut[0].y = 0;
+      rectQuadOut[1].x = w; rectQuadOut[1].y = 0;
+      rectQuadOut[2].x = w; rectQuadOut[2].y = h;
+      rectQuadOut[3].x = 0; rectQuadOut[3].y = h;
+      rectOut.x = 0; rectOut.y = 0; rectOut.width = w; rectOut.height = h;
+      return rectOut;
     }
     camera.updateMatrixWorld();
     const hw = SCREEN_SPEC.width * 0.5;
@@ -238,26 +239,24 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     let maxX = -Infinity;
     let minY = Infinity;
     let maxY = -Infinity;
-    const quad = [];
 
     for (let i = 0; i < 4; i++) {
       corners[i].project(camera);
       const sx = (corners[i].x * 0.5 + 0.5) * w;
       const sy = (-corners[i].y * 0.5 + 0.5) * h;
-      quad.push({ x: sx, y: sy });
+      rectQuadOut[i].x = sx;
+      rectQuadOut[i].y = sy;
       if (sx < minX) minX = sx;
       if (sx > maxX) maxX = sx;
       if (sy < minY) minY = sy;
       if (sy > maxY) maxY = sy;
     }
 
-    return {
-      x: minX,
-      y: minY,
-      width: Math.max(1, maxX - minX),
-      height: Math.max(1, maxY - minY),
-      quad,
-    };
+    rectOut.x = minX;
+    rectOut.y = minY;
+    rectOut.width = Math.max(1, maxX - minX);
+    rectOut.height = Math.max(1, maxY - minY);
+    return rectOut;
   }
 
   /** True when the point is on the display as currently projected, perspective included. */
@@ -594,126 +593,188 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
     renderOnce();
   }
 
+  let mountStage = 0; // 0: none, 1: renderer, 2: scene, 3: os, 4: warmed & ready
+
+  function initRendererStep() {
+    if (mountStage >= 1 || disposed) return;
+    mountStage = 1;
+
+    updateHudClock();
+    clockTimer = setInterval(updateHudClock, 15000);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(RENDER_RATIO);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false; // only the chair ever moves, see renderOnce
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.00;
+    renderer.setClearColor(0x9bc8f0, 1);
+    webglMount.appendChild(renderer.domElement);
+
+    cssRenderer = new CSS3DRenderer();
+    cssRenderer.setSize(window.innerWidth, window.innerHeight);
+    cssRenderer.domElement.style.position = 'absolute';
+    cssRenderer.domElement.style.inset = '0';
+    cssRenderer.domElement.style.pointerEvents = 'none';
+    cssMount.appendChild(cssRenderer.domElement);
+
+    scene = new THREE.Scene();
+    cssScene = new THREE.Scene();
+    pmremEnv = buildStudioEnvironment(renderer);
+    scene.environment = pmremEnv;
+    scene.environmentIntensity = 1.12;
+  }
+
+  function initSceneStep() {
+    if (mountStage >= 2 || disposed) return;
+    if (mountStage < 1) initRendererStep();
+    mountStage = 2;
+
+    satinDome = createSatinInfinityDome(scene);
+    camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.05, 60);
+
+    const hemi = new THREE.HemisphereLight(0xf6fbff, 0x7baee0, 1.05);
+    hemi.position.set(0, 6, 0);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.75);
+    keyLight.position.set(2.8, 5.6, 3.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 14;
+    keyLight.shadow.camera.left = -2.8;
+    keyLight.shadow.camera.right = 2.8;
+    keyLight.shadow.camera.top = 2.8;
+    keyLight.shadow.camera.bottom = -2.0;
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.006;
+    keyLight.shadow.radius = 8;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xd8eeff, 1.15);
+    rimLight.position.set(-2.2, 3.2, -3.5);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.DirectionalLight(0xe4f1ff, 0.55);
+    fillLight.position.set(-3.0, 2.0, 2.4);
+    scene.add(fillLight);
+
+    ({ chair, updateProps } = buildIMacDeskScene(scene));
+    sharpenMaterials(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), MAX_ANISOTROPY));
+  }
+
+  function initOSStep() {
+    if (mountStage >= 3 || disposed) return;
+    if (mountStage < 2) initSceneStep();
+    mountStage = 3;
+
+    macOS = createBlueMacOS({
+      autoStart: false,
+      onSwitchToDesk: () => transitionTo('idle'),
+      onScreenInteract: () => {
+        if (stageActive && state !== 'monitor' && !isMobileViewport()) {
+          transitionTo('monitor');
+        }
+      },
+    });
+
+    screenEl = document.createElement('div');
+    screenEl.className = 'ws-screen';
+    screenEl.appendChild(macOS.element);
+    screenObj = new CSS3DObject(screenEl);
+    layoutScreen();
+    screenObj.position.set(0, SCREEN_SPEC.centerY, SCREEN_Z);
+    cssScene.add(screenObj);
+  }
+
+  async function initWarmupStep({ compileAsync = true } = {}) {
+    if (mountStage >= 4 || disposed) return;
+    if (mountStage < 3) initOSStep();
+    mountStage = 4;
+    mounted = true;
+
+    // Pre-upload textures to GPU VRAM so the first click never stalls on upload
+    scene.traverse((obj) => {
+      const mat = obj.material;
+      if (!mat) return;
+      [mat.map, mat.bumpMap, mat.roughnessMap, mat.normalMap].forEach((tex) => {
+        if (tex) renderer.initTexture(tex);
+      });
+    });
+
+    // Pre-compile all WebGL shaders (async where supported, sync fallback)
+    if (compileAsync && typeof renderer.compileAsync === 'function') {
+      try {
+        await renderer.compileAsync(scene, camera);
+      } catch {
+        renderer.compile(scene, camera);
+      }
+    } else {
+      renderer.compile(scene, camera);
+    }
+
+    if (disposed) return;
+
+    const lock = computeHeroLockPose(window.innerWidth / window.innerHeight);
+    curPos.copy(lock.pos);
+    curTarget.copy(lock.target);
+    placeChair('monitor');
+    satinDome.resize(renderer, window.innerWidth, window.innerHeight);
+    renderOnce();
+
+    hudGlass = [
+      attachLiquidGlass(wakePill, { primary: true, glass: true }),
+      attachLiquidGlass(introBtn, { glass: true }),
+    ].filter(Boolean);
+
+    wakePill?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isMobileViewport()) transitionTo('monitor');
+      else focusAndHold();
+    });
+
+    introBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onReturnToHero?.();
+    });
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    screenEl.addEventListener('mouseover', onScreenMouseOver, { passive: true });
+    window.addEventListener('click', onEntryClick, true);
+    window.addEventListener('mousemove', onMouseMove, true);
+    window.addEventListener('mousedown', onMouseDown, true);
+    window.addEventListener('mouseup', onMouseUp, true);
+    window.addEventListener('keydown', onKeyDown);
+
+    updateUI();
+  }
+
   return {
     mount() {
       if (mounted || disposed) return;
-      mounted = true;
-
-      updateHudClock();
-      clockTimer = setInterval(updateHudClock, 15000);
-
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(RENDER_RATIO);
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFShadowMap;
-      renderer.shadowMap.autoUpdate = false; // only the chair ever moves, see renderOnce
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.00;
-      renderer.setClearColor(0x9bc8f0, 1);
-      webglMount.appendChild(renderer.domElement);
-
-      cssRenderer = new CSS3DRenderer();
-      cssRenderer.setSize(window.innerWidth, window.innerHeight);
-      cssRenderer.domElement.style.position = 'absolute';
-      cssRenderer.domElement.style.inset = '0';
-      cssRenderer.domElement.style.pointerEvents = 'none';
-      cssMount.appendChild(cssRenderer.domElement);
-
-      scene = new THREE.Scene();
-      cssScene = new THREE.Scene();
-
-      pmremEnv = buildStudioEnvironment(renderer);
-      scene.environment = pmremEnv;
-      scene.environmentIntensity = 1.12;
-
-      satinDome = createSatinInfinityDome(scene);
-      camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.05, 60);
-
-      const hemi = new THREE.HemisphereLight(0xf6fbff, 0x7baee0, 1.05);
-      hemi.position.set(0, 6, 0);
-      scene.add(hemi);
-
-      const keyLight = new THREE.DirectionalLight(0xffffff, 1.75);
-      keyLight.position.set(2.8, 5.6, 3.8);
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(2048, 2048);
-      keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 14;
-      keyLight.shadow.camera.left = -2.8;
-      keyLight.shadow.camera.right = 2.8;
-      keyLight.shadow.camera.top = 2.8;
-      keyLight.shadow.camera.bottom = -2.0;
-      keyLight.shadow.bias = -0.0004;
-      keyLight.shadow.normalBias = 0.006;
-      keyLight.shadow.radius = 8;
-      scene.add(keyLight);
-
-      const rimLight = new THREE.DirectionalLight(0xd8eeff, 1.15);
-      rimLight.position.set(-2.2, 3.2, -3.5);
-      scene.add(rimLight);
-
-      const fillLight = new THREE.DirectionalLight(0xe4f1ff, 0.55);
-      fillLight.position.set(-3.0, 2.0, 2.4);
-      scene.add(fillLight);
-
-      ({ chair, updateProps } = buildIMacDeskScene(scene));
-      sharpenMaterials(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), MAX_ANISOTROPY));
-
-      macOS = createBlueMacOS({
-        onSwitchToDesk: () => transitionTo('idle'),
-        onScreenInteract: () => {
-          if (stageActive && state !== 'monitor' && !isMobileViewport()) {
-            transitionTo('monitor');
-          }
-        },
-      });
-
-      screenEl = document.createElement('div');
-      screenEl.className = 'ws-screen';
-      screenEl.appendChild(macOS.element);
-      screenObj = new CSS3DObject(screenEl);
-      layoutScreen();
-      screenObj.position.set(0, SCREEN_SPEC.centerY, SCREEN_Z);
-      cssScene.add(screenObj);
-
-      const lock = computeHeroLockPose(window.innerWidth / window.innerHeight);
-      curPos.copy(lock.pos);
-      curTarget.copy(lock.target);
-      placeChair('monitor');
-      renderOnce();
-
-      hudGlass = [
-        attachLiquidGlass(wakePill, { primary: true, glass: true }),
-        attachLiquidGlass(introBtn, { glass: true }),
-      ].filter(Boolean);
-
-      wakePill?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (isMobileViewport()) transitionTo('monitor');
-        else focusAndHold();
-      });
-
-      introBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        onReturnToHero?.();
-      });
-
-      window.addEventListener('pointermove', onPointerMove, { passive: true });
-      document.documentElement.addEventListener('pointerleave', onPointerLeave, { passive: true });
-      window.addEventListener('touchstart', onTouchStart, { passive: true });
-      window.addEventListener('touchmove', onTouchMove, { passive: true });
-      window.addEventListener('touchend', onTouchEnd, { passive: true });
-      screenEl.addEventListener('mouseover', onScreenMouseOver, { passive: true });
-      window.addEventListener('click', onEntryClick, true);
-      window.addEventListener('mousemove', onMouseMove, true);
-      window.addEventListener('mousedown', onMouseDown, true);
-      window.addEventListener('mouseup', onMouseUp, true);
-      window.addEventListener('keydown', onKeyDown);
-
-      satinDome.resize(renderer, window.innerWidth, window.innerHeight);
-      updateUI();
+      initRendererStep();
+      initSceneStep();
+      initOSStep();
+      initWarmupStep({ compileAsync: false });
+    },
+    mountStep(stepName, opts) {
+      if (disposed) return undefined;
+      if (stepName === 'renderer') return initRendererStep();
+      if (stepName === 'scene') return initSceneStep();
+      if (stepName === 'os') return initOSStep();
+      if (stepName === 'warmup') return initWarmupStep(opts);
+      return undefined;
+    },
+    isMounted() {
+      return mounted;
     },
 
     preparePullback() {

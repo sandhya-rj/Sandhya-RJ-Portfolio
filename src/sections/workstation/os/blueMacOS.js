@@ -378,7 +378,7 @@ function isolateInputEvents(el) {
   });
 }
 
-export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
+export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = true } = {}) {
   const root = document.createElement('div');
   root.className = 'macos';
   // Layout zoom (not a transform), so text is rasterized natively at the display's real size
@@ -479,7 +479,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract } = {}) {
   const windows = new Map();
   let zTop = 10;
   let wallpaperIdx = 0;
-  const floraWallpaper = createFrostedFloraWallpaper(root);
+  const floraWallpaper = createFrostedFloraWallpaper(root, { autoStart });
   root.prepend(floraWallpaper.element);
   const syncFloraActive = () => {
     floraWallpaper.setActive(root.dataset.wallpaper === '0');

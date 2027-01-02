@@ -1,12 +1,22 @@
 import { initHero } from '../sections/hero/hero.js';
-import { createWorkstation } from '../sections/workstation/workstation.js';
 
 const PULLBACK_MS = 1350;
 const DIVE_MS = 1150;
+const IDLE_WARMUP_DELAY_MS = 380;
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(0.0001, edge1 - edge0)));
   return t * t * (3 - 2 * t);
+}
+
+function yieldIdle(timeout = 120) {
+  return new Promise((resolve) => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => resolve(), { timeout });
+    } else {
+      window.setTimeout(resolve, 16);
+    }
+  });
 }
 
 export function initStageDirector() {
@@ -23,12 +33,23 @@ export function initStageDirector() {
   let wheelLockUntil = 0;
   let touchStartY = null;
   let pendingAction = null;
+  let warmupStarted = false;
+  let warmupDone = false;
+  let warmupFastRequested = false;
+  let warmupPromise = null;
+  let warmupTimer = 0;
+  let warmupPhase = 'idle'; // 'idle' | 'importing' | 'renderer' | 'scene' | 'os' | 'warmup' | 'ready'
 
   let hero = null;
   let workstation = null;
 
+  function setTransitionWillChange(active) {
+    heroVisual.classList.toggle('is-transitioning', active);
+    heroChrome.classList.toggle('is-transitioning', active);
+  }
+
   function runPostEnterAction(action) {
-    if (!action) return;
+    if (!action || !workstation) return;
     if (action.type === 'app') {
       workstation.openApp(action.appId);
       if (action.focusSelector) {
@@ -95,6 +116,7 @@ export function initStageDirector() {
   }
 
   function resetHeroFullScreen() {
+    setTransitionWillChange(false);
     heroVisual.style.transform = '';
     heroVisual.style.clipPath = '';
     heroVisual.style.opacity = '1';
@@ -106,6 +128,7 @@ export function initStageDirector() {
   }
 
   function hideHeroStage() {
+    setTransitionWillChange(false);
     heroStage.style.visibility = 'hidden';
     heroStage.style.pointerEvents = 'none';
     heroChrome.style.pointerEvents = 'none';
@@ -138,6 +161,124 @@ export function initStageDirector() {
     workstation.setHudVisible(false);
   }
 
+  /**
+   * Non-blocking idle background pre-warming of Workstation in small yielded slices.
+   * Fast-click safe: calling with fast=true joins the exact same in-flight promise
+   * and skips idle yields so the user's click never duplicates initialization.
+   */
+  function ensureWorkstationReady(fast = false) {
+    if (warmupDone && workstation?.isMounted?.()) {
+      return Promise.resolve(workstation);
+    }
+    if (fast) {
+      warmupFastRequested = true;
+      if (warmupTimer) {
+        clearTimeout(warmupTimer);
+        warmupTimer = 0;
+      }
+    }
+    if (warmupPromise) return warmupPromise;
+
+    warmupStarted = true;
+    const maybeYield = () => (warmupFastRequested ? Promise.resolve() : yieldIdle(160));
+
+    warmupPromise = (async () => {
+      warmupPhase = 'importing';
+      const mod = await import('../sections/workstation/workstation.js');
+      if (!workstation) {
+        workstation = mod.createWorkstation(wsStage, {
+          onReturnToHero: () => returnToHero(),
+        });
+      }
+
+      await maybeYield();
+      warmupPhase = 'renderer';
+      workstation.mountStep('renderer');
+
+      await maybeYield();
+      warmupPhase = 'scene';
+      workstation.mountStep('scene');
+
+      await maybeYield();
+      warmupPhase = 'os';
+      workstation.mountStep('os');
+
+      await maybeYield();
+      warmupPhase = 'warmup';
+      await workstation.mountStep('warmup', { compileAsync: !warmupFastRequested });
+
+      if (stageState === 'hero') {
+        workstation.setStageActive(false);
+        workstation.pause();
+      }
+      warmupDone = true;
+      warmupPhase = 'ready';
+      return workstation;
+    })();
+
+    return warmupPromise;
+  }
+
+  function scheduleBackgroundWarmup() {
+    if (warmupStarted || warmupDone || warmupTimer) return;
+    warmupTimer = window.setTimeout(() => {
+      warmupTimer = 0;
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(() => {
+          ensureWorkstationReady(false).catch((err) => console.error('Workstation warmup failed:', err));
+        }, { timeout: 1200 });
+      } else {
+        ensureWorkstationReady(false).catch((err) => console.error('Workstation warmup failed:', err));
+      }
+    }, IDLE_WARMUP_DELAY_MS);
+  }
+
+  function startPullbackFlight() {
+    if (reducedMotion) {
+      workstation.preparePullback();
+      workstation.applyPullbackProgress(1);
+      hideHeroStage();
+      hero.pause();
+      hero.release();
+      workstation.setStageActive(true);
+      workstation.resume();
+      stageState = 'workstation';
+      isTransitioning = false;
+      const act = pendingAction;
+      pendingAction = null;
+      runPostEnterAction(act);
+      return;
+    }
+
+    // Freeze Hero's last rendered frame crisp (no WebGL contention during pullback)
+    hero.pause();
+    setTransitionWillChange(true);
+    // Do NOT call workstation.resume() during flight: flightRaf drives renderOnce() once per frame
+    workstation.preparePullback();
+    workstation.pause();
+
+    const start = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - start) / PULLBACK_MS);
+      applyPullbackFrame(p);
+      if (p < 1) {
+        flightRaf = requestAnimationFrame(step);
+      } else {
+        hideHeroStage();
+        hero.release();
+        workstation.setStageActive(true);
+        workstation.resume();
+        stageState = 'workstation';
+        isTransitioning = false;
+        flightRaf = 0;
+        const act = pendingAction;
+        pendingAction = null;
+        runPostEnterAction(act);
+      }
+    };
+    flightRaf = requestAnimationFrame(step);
+  }
+
   function enterWorkstation(action = null) {
     if (stageState === 'workstation' || stageState === 'pullback') {
       if (stageState === 'workstation' && action) {
@@ -154,48 +295,28 @@ export function initStageDirector() {
     stageState = 'pullback';
     hero.triggerPullbackBeat();
 
-    if (reducedMotion) {
-      workstation.preparePullback();
-      workstation.applyPullbackProgress(1);
-      workstation.setStageActive(true);
-      workstation.resume();
-      hideHeroStage();
-      hero.pause();
-      stageState = 'workstation';
-      isTransitioning = false;
-      const act = pendingAction;
-      pendingAction = null;
-      runPostEnterAction(act);
+    if (warmupDone && workstation?.isMounted?.()) {
+      startPullbackFlight();
       return;
     }
 
-    hero.resume();
-    workstation.preparePullback();
-    workstation.resume();
-
-    const start = performance.now();
-    const step = (now) => {
-      const p = Math.min(1, (now - start) / PULLBACK_MS);
-      applyPullbackFrame(p);
-      if (p < 1) {
-        flightRaf = requestAnimationFrame(step);
-      } else {
-        hideHeroStage();
-        hero.pause();
-        workstation.setStageActive(true);
-        stageState = 'workstation';
+    // Fast-click before idle warmup completed: finish the shared warmup promise seamlessly
+    ensureWorkstationReady(true)
+      .then(() => {
+        if (stageState !== 'pullback') return;
+        startPullbackFlight();
+      })
+      .catch((err) => {
+        console.error('Failed to enter Workstation:', err);
+        stageState = 'hero';
         isTransitioning = false;
-        flightRaf = 0;
-        const act = pendingAction;
-        pendingAction = null;
-        runPostEnterAction(act);
-      }
-    };
-    flightRaf = requestAnimationFrame(step);
+        resetHeroFullScreen();
+        hero.resume();
+      });
   }
 
   function returnToHero() {
-    if (stageState === 'hero' || stageState === 'dive') return;
+    if (stageState === 'hero' || stageState === 'dive' || !workstation) return;
     if (flightRaf) {
       cancelAnimationFrame(flightRaf);
       flightRaf = 0;
@@ -215,10 +336,14 @@ export function initStageDirector() {
       return;
     }
 
+    // Restore Hero backing buffer & paint 1 crisp static frame, keep RAF paused during dive
     hero.returnHome();
-    hero.resume();
+    hero.pause();
+    hero.restore();
+    setTransitionWillChange(true);
+    // Keep workstation RAF paused during dive: flightRaf drives applyDiveProgress once per frame
+    workstation.pause();
     workstation.prepareDive();
-    workstation.resume();
 
     const start = performance.now();
     const step = (now) => {
@@ -229,6 +354,7 @@ export function initStageDirector() {
       } else {
         resetHeroFullScreen();
         hero.replayEntrance();
+        hero.resume();
         workstation.setStageActive(false);
         workstation.pause();
         stageState = 'hero';
@@ -239,24 +365,20 @@ export function initStageDirector() {
     flightRaf = requestAnimationFrame(step);
   }
 
-  // Instantiate both scenes cleanly
+  // Instantiate & mount ONLY Hero immediately for instant first paint
   hero = initHero(heroStage, {
     onEnterWorkstation: () => enterWorkstation(null),
     onOpenProjects: () => enterWorkstation({ type: 'app', appId: 'projects' }),
     onReturnHome: () => returnToHero(),
+    onFirstFrame: () => scheduleBackgroundWarmup(),
   });
 
-  workstation = createWorkstation(wsStage, {
-    onReturnToHero: () => returnToHero(),
-  });
-
-  // Mount both once; settle immediately in Act 1 'hero' with Workstation PAUSED (0 GPU work)
   hero.mount();
   hero.resume();
-  workstation.mount();
-  workstation.setStageActive(false);
-  workstation.pause();
   resetHeroFullScreen();
+
+  // Safety fallback in case head texture takes unusually long on slow connections
+  window.setTimeout(() => scheduleBackgroundWarmup(), 2500);
 
   // --- Clean 2-Stage Gesture Triggers (Hero <-> Workstation) ---
   window.addEventListener(
@@ -274,7 +396,7 @@ export function initStageDirector() {
 
       if (
         stageState === 'workstation' &&
-        workstation.getViewState() === 'idle' &&
+        workstation?.getViewState() === 'idle' &&
         !workstation.isMobileOSActive() &&
         e.deltaY < -40
       ) {
@@ -308,7 +430,7 @@ export function initStageDirector() {
         enterWorkstation(null);
       } else if (
         stageState === 'workstation' &&
-        workstation.getViewState() === 'idle' &&
+        workstation?.getViewState() === 'idle' &&
         !workstation.isMobileOSActive() &&
         delta < -65
       ) {
@@ -330,36 +452,38 @@ export function initStageDirector() {
 
   window.addEventListener('resize', () => {
     hero.resize();
-    workstation.resize(window.innerWidth, window.innerHeight);
+    workstation?.resize(window.innerWidth, window.innerHeight);
     if (stageState === 'hero') resetHeroFullScreen();
   });
 
   window.addEventListener('orientationchange', () => {
     setTimeout(() => {
       hero.resize();
-      workstation.resize(window.innerWidth, window.innerHeight);
+      workstation?.resize(window.innerWidth, window.innerHeight);
       if (stageState === 'hero') resetHeroFullScreen();
     }, 120);
   });
 
   // --- Clean internal verification hook (zero visible UI) ---
   window.__STAGE_TEST__ = {
+    getWarmupState: () => ({ started: warmupStarted, done: warmupDone, phase: warmupPhase }),
     getState: () => ({
       stage: stageState,
       isTransitioning,
-      workstationView: workstation.getViewState(),
-      mobileOS: workstation.isMobileOSActive(),
-      openApps: workstation.getOpenApps(),
+      workstationView: workstation?.getViewState() ?? 'unmounted',
+      mobileOS: workstation?.isMobileOSActive() ?? false,
+      openApps: workstation?.getOpenApps() ?? [],
       viewport: { width: window.innerWidth, height: window.innerHeight },
     }),
     getActiveLoops: () => ({
       hero: hero.isRunning(),
       heroDetail: hero.getLoopStatus(),
-      workstation: workstation.isRunning(),
+      workstation: workstation?.isRunning() ?? false,
     }),
-    getScreenViewportRect: () => workstation.getScreenViewportRect(),
-    getSatinUniforms: () => workstation.getSatinUniforms(),
-    setProgress(t) {
+    getScreenViewportRect: () =>
+      workstation?.getScreenViewportRect() ?? { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight },
+    getSatinUniforms: () => workstation?.getSatinUniforms() ?? null,
+    async setProgress(t) {
       if (flightRaf) {
         cancelAnimationFrame(flightRaf);
         flightRaf = 0;
@@ -367,31 +491,38 @@ export function initStageDirector() {
       isTransitioning = false;
       const p = Math.max(0, Math.min(1, Number(t) || 0));
       if (p <= 0) {
-        workstation.preparePullback();
-        workstation.pause();
+        if (workstation) {
+          workstation.preparePullback();
+          workstation.pause();
+        }
         resetHeroFullScreen();
         hero.resume();
         stageState = 'hero';
-      } else if (p >= 1) {
-        workstation.preparePullback();
-        workstation.applyPullbackProgress(1);
-        workstation.setStageActive(true);
-        workstation.resume();
-        hideHeroStage();
-        hero.pause();
-        stageState = 'workstation';
       } else {
-        hero.resume();
-        workstation.preparePullback();
-        workstation.resume();
-        applyPullbackFrame(p);
-        stageState = 'pullback';
+        await ensureWorkstationReady(true);
+        if (p >= 1) {
+          workstation.preparePullback();
+          workstation.applyPullbackProgress(1);
+          hideHeroStage();
+          hero.pause();
+          hero.release();
+          workstation.setStageActive(true);
+          workstation.resume();
+          stageState = 'workstation';
+        } else {
+          hero.pause();
+          hero.restore();
+          workstation.preparePullback();
+          workstation.pause();
+          applyPullbackFrame(p);
+          stageState = 'pullback';
+        }
       }
       return {
         stage: stageState,
         progress: p,
-        rect: workstation.getScreenViewportRect(),
-        loops: { hero: hero.isRunning(), workstation: workstation.isRunning() },
+        rect: workstation?.getScreenViewportRect() ?? null,
+        loops: { hero: hero.isRunning(), workstation: workstation?.isRunning() ?? false },
       };
     },
     enterWorkstation(instant = true) {
@@ -407,14 +538,15 @@ export function initStageDirector() {
       returnToHero();
       return { stage: stageState };
     },
-    setWorkstationView(view, instant = true) {
-      if (stageState !== 'workstation') this.setProgress(1);
+    async setWorkstationView(view, instant = true) {
+      await ensureWorkstationReady(true);
+      if (stageState !== 'workstation') await this.setProgress(1);
       return workstation.setView(view, instant);
     },
-    openApp: (id) => workstation.openApp(id),
-    closeAll: () => workstation.closeAll(),
-    runTerminal: (cmd) => workstation.runTerminal(cmd),
+    openApp: (id) => workstation?.openApp(id),
+    closeAll: () => workstation?.closeAll(),
+    runTerminal: (cmd) => workstation?.runTerminal(cmd),
   };
 
-  return { hero, workstation, enterWorkstation, returnToHero };
+  return { hero, get workstation() { return workstation; }, enterWorkstation, returnToHero };
 }

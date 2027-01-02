@@ -213,7 +213,7 @@ function createHeadGrid(width, height, cutout) {
   return grid;
 }
 
-export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } = {}) {
+export function createAvatarHead(canvas, { initialTheme = 0, onThought = null, onFirstFrame = null } = {}) {
   let renderer = null;
   let scene = null;
   let camera = null;
@@ -529,37 +529,50 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
   }
 
   async function loadAssets() {
-    const loader = new THREE.TextureLoader();
-    const loadTex = (url, colorSpace) =>
-      new Promise((resolve, reject) => {
-        loader.load(
-          url,
-          (tex) => {
-            tex.colorSpace = colorSpace;
-            tex.wrapS = THREE.ClampToEdgeWrapping;
-            tex.wrapT = THREE.ClampToEdgeWrapping;
-            tex.minFilter = THREE.LinearMipmapLinearFilter;
-            tex.magFilter = THREE.LinearFilter;
-            tex.generateMipmaps = true;
-            tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), MAX_ANISOTROPY);
-            tex.needsUpdate = true;
-            loadedTextures.push(tex);
-            resolve(tex);
-          },
-          undefined,
-          reject
-        );
-      });
+    const loadTex = async (url, fallbackUrl, colorSpace) => {
+      const fetchImage = (src) =>
+        new Promise((resolve, reject) => {
+          const img = new Image();
+          img.decoding = 'async';
+          img.onload = async () => {
+            try {
+              if (typeof img.decode === 'function') await img.decode();
+            } catch {}
+            resolve(img);
+          };
+          img.onerror = reject;
+          img.src = src;
+        });
+
+      let img;
+      try {
+        img = await fetchImage(url);
+      } catch (err) {
+        if (!fallbackUrl) throw err;
+        img = await fetchImage(fallbackUrl);
+      }
+      const tex = new THREE.Texture(img);
+      tex.colorSpace = colorSpace;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), MAX_ANISOTROPY);
+      tex.needsUpdate = true;
+      loadedTextures.push(tex);
+      return tex;
+    };
 
     const basePath = '/public/assets/head';
     const [mJson, baseMap, depthMap, eyesAtlas, eyesMask, mouthAtlas, mouthMask] = await Promise.all([
       fetch(`${basePath}/expressions/expressions.json`).then((r) => r.json()),
-      loadTex(`${basePath}/my-head-cutout.png`, THREE.SRGBColorSpace),
-      loadTex(`${basePath}/my-head-depth.png`, THREE.NoColorSpace),
-      loadTex(`${basePath}/expressions/eyes-atlas.png`, THREE.SRGBColorSpace),
-      loadTex(`${basePath}/expressions/eyes-mask.png`, THREE.NoColorSpace),
-      loadTex(`${basePath}/expressions/mouth-atlas.png`, THREE.SRGBColorSpace),
-      loadTex(`${basePath}/expressions/mouth-mask.png`, THREE.NoColorSpace),
+      loadTex(`${basePath}/my-head-cutout.webp`, `${basePath}/my-head-cutout.png`, THREE.SRGBColorSpace),
+      loadTex(`${basePath}/my-head-depth.webp`, `${basePath}/my-head-depth.png`, THREE.NoColorSpace),
+      loadTex(`${basePath}/expressions/eyes-atlas.webp`, `${basePath}/expressions/eyes-atlas.png`, THREE.SRGBColorSpace),
+      loadTex(`${basePath}/expressions/eyes-mask.png`, null, THREE.NoColorSpace),
+      loadTex(`${basePath}/expressions/mouth-atlas.webp`, `${basePath}/expressions/mouth-atlas.png`, THREE.SRGBColorSpace),
+      loadTex(`${basePath}/expressions/mouth-mask.png`, null, THREE.NoColorSpace),
     ]);
 
     if (disposed) return;
@@ -632,6 +645,14 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null } 
     mouthCh = createChannel(M.neutral);
     ready = true;
     onResize();
+    applyResponsivePlacement();
+    headGroup.scale.setScalar(headGroup.userData.baseScale ?? 0.74);
+    headGroup.position.set(0, headGroup.userData.baseY ?? -0.02, 0);
+    if (!released) {
+      renderer.render(scene, camera);
+    }
+    canvas.classList.add('is-ready');
+    onFirstFrame?.();
   }
 
   return {

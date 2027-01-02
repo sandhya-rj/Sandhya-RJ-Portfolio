@@ -54,18 +54,48 @@ html[data-theme="night"] :is(.hud-brand, .hero__name, .hero__thesis, .hud-scroll
   width: 100%;
   height: 100%;
   transform-origin: center center;
-  will-change: transform, clip-path, opacity;
+  /* Instant 0ms pure-CSS 30-rod vertical fluted ice-blue glass backdrop matching flutedBg.js */
+  background-color: #7bb6ee;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(56, 108, 174, 0.24) 0%,
+      rgba(123, 182, 238, 0.04) 0.55%,
+      rgba(222, 239, 255, 0.20) 1.6667%,
+      rgba(123, 182, 238, 0.04) 2.78%,
+      rgba(56, 108, 174, 0.24) 3.3333%
+    ),
+    radial-gradient(ellipse 46% 62% at 68% 46%, rgba(216, 233, 246, 0.90) 0%, rgba(168, 212, 250, 0.42) 48%, transparent 78%),
+    linear-gradient(90deg, #5c99dc 0%, #8fc2f2 20%, #a8d4fa 36%, #5c99dc 54%, #7bb6ee 68%, #c7e0f7 84%, #6da9e8 100%);
+}
+
+html[data-theme="night"] .hero__visual {
+  background-color: #030914;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(1, 5, 14, 0.52) 0%,
+      rgba(13, 49, 104, 0.14) 0.55%,
+      rgba(198, 232, 255, 0.18) 1.6667%,
+      rgba(13, 49, 104, 0.14) 2.78%,
+      rgba(1, 5, 14, 0.52) 3.3333%
+    ),
+    linear-gradient(90deg, #030914 0%, #0d3168 24%, #1a4f96 42%, #040c1b 58%, #0d3168 64%, #3c8be8 72%, #2f7ad1 84%, #050f22 100%);
+}
+
+.hero__visual.is-transitioning,
+.hero__chrome.is-transitioning {
+  will-change: transform, opacity;
 }
 
 .hero__chrome {
   position: absolute;
   inset: 0;
   z-index: 3;
-  will-change: transform;
   pointer-events: none;
 }
 
-/* Layer 0: full-bleed fluted vertical-rib glass WebGL canvas */
+/* Layer 0: full-bleed fluted vertical-rib glass WebGL canvas (fades in smoothly over CSS fallback) */
 .hero__fluted {
   position: absolute;
   inset: 0;
@@ -74,7 +104,12 @@ html[data-theme="night"] :is(.hud-brand, .hero__name, .hero__thesis, .hud-scroll
   height: 100%;
   display: block;
   pointer-events: none;
-  transition: opacity 420ms var(--ease-out);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-out);
+}
+
+.hero__fluted.is-ready {
+  opacity: 1;
 }
 
 /* No heavy scrim cover — let the original crisp vertical fluted glass show edge-to-edge */
@@ -110,7 +145,7 @@ html[data-theme="night"] :is(.hud-brand, .hero__name, .hero__thesis, .hud-scroll
   transition: opacity 420ms var(--ease-out), background var(--theme-transition);
 }
 
-/* Layer 2: living 2.5D/3D head canvas */
+/* Layer 2: living 2.5D/3D head canvas (reveals smoothly once decoded & first frame rendered) */
 .hero__avatar {
   position: absolute;
   inset: 0;
@@ -119,10 +154,14 @@ html[data-theme="night"] :is(.hud-brand, .hero__name, .hero__thesis, .hud-scroll
   height: 100%;
   display: block;
   pointer-events: none;
-  opacity: 1;
+  opacity: 0;
   transform: scale(1);
   transform-origin: center center;
-  transition: opacity 380ms var(--ease-out), transform 460ms var(--ease-out);
+  transition: opacity 240ms var(--ease-out), transform 460ms var(--ease-out);
+}
+
+.hero__avatar.is-ready {
+  opacity: 1;
 }
 
 /* Centered hit zone strictly over the living head */
@@ -379,6 +418,8 @@ html[data-theme="night"] .hud-toast {
   font-family: var(--font-mono);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
+  min-width: 148px;
+  justify-content: center;
 }
 
 .hud-status {

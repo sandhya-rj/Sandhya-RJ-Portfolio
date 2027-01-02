@@ -87,6 +87,7 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
   const goalTarget = new THREE.Vector3();
   const fromPos = new THREE.Vector3();
   const fromTarget = new THREE.Vector3();
+  const idlePoseOut = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
 
   let view = 'monitor';
   // Damped cursor for the overview, -1 to 1 from the centre of the viewport to its edges
@@ -239,7 +240,9 @@ export function createWorkstationCameraRig({ display, getMonitorPose, isReducedM
       followCursorAroundDesk(entryFrameAt ? Math.min(0.05, Math.max(0, now - entryFrameAt) / 1000) : 0);
       entryFrameAt = now;
       poseIdle();
-      return { pos: goalPos.clone(), target: goalTarget.clone() };
+      idlePoseOut.pos.copy(goalPos);
+      idlePoseOut.target.copy(goalTarget);
+      return idlePoseOut;
     },
   };
 }

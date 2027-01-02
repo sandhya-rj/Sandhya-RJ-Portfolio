@@ -38,6 +38,7 @@ export function initHero(
     onEnterWorkstation,
     onOpenProjects,
     onReturnHome,
+    onFirstFrame,
   } = {}
 ) {
   const flutedCanvas = heroEl.querySelector('.hero__fluted');
@@ -103,6 +104,7 @@ export function initHero(
   const avatar = createAvatarHead(avatarCanvas, {
     initialTheme: isNight ? 1 : 0,
     onThought: showThought,
+    onFirstFrame,
   });
 
   function syncLoops() {
@@ -235,8 +237,14 @@ export function initHero(
       stagePaused = true;
       fluted.pause();
       avatar.pause();
+    },
+    release() {
       fluted.release();
       avatar.release();
+    },
+    restore() {
+      fluted.restore();
+      avatar.restore();
     },
     resume() {
       stagePaused = false;

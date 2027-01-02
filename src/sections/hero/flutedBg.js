@@ -244,6 +244,7 @@ export function createFlutedBg(canvas, { initialTheme = 0, pills = [] } = {}) {
         window.addEventListener('pointermove', onPointerMove, { passive: true });
       }
       draw(0);
+      canvas.classList.add('is-ready');
       // Without a loop, late webfonts would leave the glass at the old label sizes
       if (reducedMotion) document.fonts?.ready.then(() => draw(0));
     },
