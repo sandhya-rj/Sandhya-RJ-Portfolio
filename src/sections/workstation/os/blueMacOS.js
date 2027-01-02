@@ -185,7 +185,7 @@ function renderAboutMeHtml() {
         </div>
         <aside class="about-me__media" aria-label="Portrait of Sandhya RJ">
           <div class="about-me__photo-sticky">
-            <figure class="about-me__photo-card">
+            <figure class="about-me__photo-card" data-no-drag>
               <img
                 class="about-me__photo"
                 src="/public/assets/about/portfolio-pic.jpeg"
@@ -1409,8 +1409,16 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
     onSwitchToDesk?.();
   });
 
+  const MEDIA_CTX_SELECTOR =
+    'img, canvas, [data-no-drag], .about-me__media, .about-me__photo-card, .about-me__photo, .msg-card__head, .msg-card__avatar-ring, .msg-card__avatar, .proj-banner, .proj-logo, .macos__icon-img, .macos__icon-btn, .macos__dock-btn, .lp-item';
+
   root.addEventListener('contextmenu', (e) => {
-    if (e.target.closest('.macos__win')) return;
+    if (e.target.closest('.macos__win')) {
+      if (e.target.closest(MEDIA_CTX_SELECTOR)) {
+        e.preventDefault();
+      }
+      return;
+    }
     e.preventDefault();
     const box = root.parentElement.getBoundingClientRect();
     ctxEl.style.left = `${Math.min(root.clientWidth - 196, (e.clientX - box.left) / displayScale)}px`;

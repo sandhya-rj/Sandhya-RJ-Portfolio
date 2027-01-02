@@ -58,6 +58,8 @@ const CLEAN_ROUTES = {
   '/og.png': '/public/assets/meta/og-card.png',
 };
 
+const IMAGE_ASSET_REGEX = /^\/public\/assets\/.+\.(?:jpeg|jpg|png|webp|svg|gif|avif)$/i;
+
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'SAMEORIGIN',
@@ -123,6 +125,21 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Block direct top-level browser-tab navigation to image assets under /public/assets/
+  if (
+    IMAGE_ASSET_REGEX.test(pathname) &&
+    String(req.headers['sec-fetch-dest'] || '').toLowerCase() === 'document'
+  ) {
+    res.writeHead(307, {
+      ...SECURITY_HEADERS,
+      Location: '/',
+      Vary: 'Sec-Fetch-Dest',
+      'Cache-Control': 'no-store',
+    });
+    res.end();
+    return;
+  }
+
   const isResumeRoute = pathname === '/resume' || pathname === '/resume/';
   if (Object.prototype.hasOwnProperty.call(CLEAN_ROUTES, pathname)) {
     pathname = CLEAN_ROUTES[pathname];
@@ -144,6 +161,7 @@ const server = http.createServer(async (req, res) => {
     }
     const ext = path.extname(fullPath).toLowerCase();
     const isResumePdf = isResumeRoute || pathname === '/public/assets/resume/Sandhya-RJ-CV.pdf';
+    const isImageAsset = IMAGE_ASSET_REGEX.test(pathname);
     const headers = isResumePdf
       ? {
           ...SECURITY_HEADERS,
@@ -154,6 +172,7 @@ const server = http.createServer(async (req, res) => {
       : {
           ...SECURITY_HEADERS,
           'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+          ...(isImageAsset ? { Vary: 'Sec-Fetch-Dest' } : {}),
         };
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {

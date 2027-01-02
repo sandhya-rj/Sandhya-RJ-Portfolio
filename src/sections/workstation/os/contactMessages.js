@@ -79,7 +79,7 @@ export function buildContactMessages(body) {
 
       <div class="msg-card">
         <header class="msg-card__head">
-          <div class="msg-card__avatar-ring">
+          <div class="msg-card__avatar-ring" data-no-drag>
             <img
               class="msg-card__avatar"
               src="${AVATAR_SRC}"
@@ -131,10 +131,14 @@ export function buildContactMessages(body) {
   `;
 
   const thread = body.querySelector('[data-mthread]');
+  const head = body.querySelector('.msg-card__head');
   const form = body.querySelector('[data-mform]');
   const input = body.querySelector('[data-minput]');
   const sendBtn = body.querySelector('[data-msend]');
   const honeypot = body.querySelector('[data-mhp]');
+
+  head?.addEventListener('contextmenu', (e) => e.preventDefault());
+  head?.addEventListener('dragstart', (e) => e.preventDefault());
 
   let typingEl = null;
 

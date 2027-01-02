@@ -83,8 +83,18 @@ button {
   outline-offset: 2px;
 }
 
-/* Global media drag prevention & UI chrome polish */
-img, svg, canvas, [data-no-drag] {
+/* Global media drag, callout, and hit-test extraction prevention */
+img {
+  pointer-events: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+svg, canvas, [data-no-drag] {
+  -webkit-touch-callout: none;
   -webkit-user-drag: none;
   user-drag: none;
   -webkit-user-select: none;

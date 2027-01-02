@@ -2,6 +2,20 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/public/assets/:path(.*\\.(?:jpeg|jpg|png|webp|svg|gif|avif))",
+      "has": [
+        {
+          "type": "header",
+          "key": "sec-fetch-dest",
+          "value": "document"
+        }
+      ],
+      "destination": "/",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/resume",
@@ -91,6 +105,15 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/public/assets/(.*\\.(?:jpeg|jpg|png|webp|svg|gif|avif))",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "Sec-Fetch-Dest"
         }
       ]
     },

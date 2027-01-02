@@ -523,14 +523,29 @@ export function initStageDirector() {
   hero.resume();
   resetHeroFullScreen();
 
-  // Global guard: prevent native browser dragging of images, SVGs, canvases, and marked chrome
+  // Global guard: prevent native browser dragging and image/canvas context menus
+  const PROTECTED_MEDIA_SELECTOR =
+    'img, canvas, [data-no-drag], .hero__head-hit, .about-me__media, .about-me__photo-card, .about-me__photo, .msg-card__head, .msg-card__avatar-ring, .msg-card__avatar, .proj-banner, .proj-logo, .macos__icon-img, .macos__icon-btn, .macos__dock-btn, .lp-item';
+
   document.addEventListener('dragstart', (e) => {
     const target = e.target;
     if (!target || typeof target.closest !== 'function') return;
-    if (target.closest('img, svg, canvas, [data-no-drag]')) {
+    if (target.closest(`svg, ${PROTECTED_MEDIA_SELECTOR}`)) {
       e.preventDefault();
     }
   });
+
+  document.addEventListener(
+    'contextmenu',
+    (e) => {
+      const target = e.target;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest(PROTECTED_MEDIA_SELECTOR)) {
+        e.preventDefault();
+      }
+    },
+    true
+  );
 
   // Safety fallback in case head texture takes unusually long on slow connections
   window.setTimeout(() => scheduleBackgroundWarmup(), 2500);
