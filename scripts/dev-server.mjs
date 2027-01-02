@@ -80,7 +80,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   let pathname = decodeURIComponent(reqUrl.pathname);
-  if (pathname === '/') pathname = '/index.html';
+  const isResumeRoute = pathname === '/resume' || pathname === '/resume/';
+  if (isResumeRoute) {
+    pathname = '/public/assets/resume/Sandhya-RJ-CV.pdf';
+  } else if (pathname === '/') {
+    pathname = '/index.html';
+  }
 
   const safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
   const fullPath = path.join(ROOT_DIR, safePath);
@@ -98,7 +103,19 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const ext = path.extname(fullPath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    const isResumePdf = isResumeRoute || pathname === '/public/assets/resume/Sandhya-RJ-CV.pdf';
+    const headers = isResumePdf
+      ? {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'inline; filename="Sandhya-RJ-CV.pdf"',
+          'Cache-Control': 'public, max-age=3600, must-revalidate',
+        }
+      : { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' };
+    res.writeHead(200, headers);
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
     fs.createReadStream(fullPath).pipe(res);
   });
 });

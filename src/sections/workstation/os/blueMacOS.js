@@ -1,7 +1,6 @@
 import {
   VSCODE_GITHUB_REPO,
   SPOTIFY_EMBED_URL,
-  RESUME_PDF_URL,
   LINKS,
   ABOUT_PARAGRAPHS,
   ABOUT_MARKDOWN,
@@ -601,7 +600,8 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
 
   /* ---------- Native macOS Preview — Resume PDF Window ---------- */
   function buildResume(body) {
-    const viewUrl = `${RESUME_PDF_URL}#view=FitH&toolbar=1`;
+    const resumeUrl = '/resume';
+    const viewUrl = `${resumeUrl}#view=FitH&toolbar=1`;
     body.innerHTML = `
       <div class="resume-preview">
         <div class="resume-preview__toolbar">
@@ -612,7 +612,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
           <div class="resume-preview__actions">
             <a
               class="os-btn os-btn--sm"
-              href="${RESUME_PDF_URL}"
+              href="${resumeUrl}"
               download="Sandhya-RJ-CV.pdf"
             >
               <span class="resume-preview__btn-ico" aria-hidden="true">${ICONS.download}</span>
@@ -630,7 +630,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
             <div class="resume-preview__fallback">
               <p>Inline PDF preview isn&rsquo;t available in this browser.</p>
               <div class="resume-preview__fallback-actions">
-                <a class="os-btn os-btn--sm" href="${RESUME_PDF_URL}" download="Sandhya-RJ-CV.pdf">Download PDF</a>
+                <a class="os-btn os-btn--sm" href="${resumeUrl}" download="Sandhya-RJ-CV.pdf">Download PDF</a>
               </div>
             </div>
           </object>

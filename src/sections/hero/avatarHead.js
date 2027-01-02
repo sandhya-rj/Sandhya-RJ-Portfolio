@@ -213,6 +213,9 @@ function createHeadGrid(width, height, cutout) {
   return grid;
 }
 
+// Exact alpha bounds of public/assets/head/my-head-cutout.webp (1200x1600)
+const HEAD_ALPHA_UV = { u0: 0.1142, u1: 0.885, vTop: 0.1231, vBot: 0.8912 };
+
 export function createAvatarHead(canvas, { initialTheme = 0, onThought = null, onFirstFrame = null } = {}) {
   let renderer = null;
   let scene = null;
@@ -363,7 +366,7 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null, o
     raf = requestAnimationFrame(tick);
     if (!ready) return;
 
-    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
     const t = now * 0.001;
 
@@ -742,6 +745,55 @@ export function createAvatarHead(canvas, { initialTheme = 0, onThought = null, o
       return {
         eyes: Object.keys(meta.eyes.frames),
         mouth: Object.keys(meta.mouth.frames),
+      };
+    },
+    getHeadBounds() {
+      if (!ready || !headGroup || !camera || !geometry) return null;
+      const params = geometry.parameters;
+      if (!params) return null;
+      const gw = params.width;
+      const gh = params.height;
+      const x0 = (HEAD_ALPHA_UV.u0 - 0.5) * gw;
+      const x1 = (HEAD_ALPHA_UV.u1 - 0.5) * gw;
+      const yTop = (0.5 - HEAD_ALPHA_UV.vTop) * gh;
+      const yBot = (0.5 - HEAD_ALPHA_UV.vBot) * gh;
+
+      headGroup.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const corners = [
+        new THREE.Vector3(x0, yTop, 0),
+        new THREE.Vector3(x1, yTop, 0),
+        new THREE.Vector3(x1, yBot, 0),
+        new THREE.Vector3(x0, yBot, 0),
+      ];
+
+      let left = Infinity;
+      let right = -Infinity;
+      let top = Infinity;
+      let bottom = -Infinity;
+      for (const c of corners) {
+        c.applyMatrix4(headGroup.matrixWorld);
+        c.project(camera);
+        const sx = (c.x * 0.5 + 0.5) * vw;
+        const sy = (-c.y * 0.5 + 0.5) * vh;
+        if (sx < left) left = sx;
+        if (sx > right) right = sx;
+        if (sy < top) top = sy;
+        if (sy > bottom) bottom = sy;
+      }
+
+      return {
+        left,
+        top,
+        right,
+        bottom,
+        width: Math.max(1, right - left),
+        height: Math.max(1, bottom - top),
+        cx: (left + right) * 0.5,
+        cy: (top + bottom) * 0.5,
       };
     },
     setTestState(opts) {

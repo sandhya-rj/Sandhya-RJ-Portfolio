@@ -23,7 +23,11 @@ export function initStageDirector() {
   const heroStage = document.getElementById('hero-stage');
   const heroVisual = document.getElementById('hero-visual-layer');
   const heroChrome = document.getElementById('hero-chrome-layer');
+  const heroAvatar = heroVisual?.querySelector('.hero__avatar') ?? null;
+  const heroAura = heroVisual?.querySelector('.hero__aura') ?? null;
   const wsStage = document.getElementById('workstation-stage');
+
+  let portraitHeadSnapshot = null;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -77,9 +81,145 @@ export function initStageDirector() {
     }
   }
 
+  function isPortraitTransition(vw, vh) {
+    return vh > vw || vw <= 768;
+  }
+
+  function capturePortraitHeadSnapshot() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (!isPortraitTransition(vw, vh)) {
+      portraitHeadSnapshot = null;
+      return null;
+    }
+
+    clearPortraitHeadTransform();
+    const rawBounds = hero?.getHeadBounds?.();
+    const baseAvatarTransform = heroAvatar ? getComputedStyle(heroAvatar).transform : 'none';
+    const hasBaseAvatar = baseAvatarTransform && baseAvatarTransform !== 'none';
+
+    let bounds = rawBounds
+      ? { ...rawBounds }
+      : {
+          left: vw * 0.24,
+          top: vh * 0.19,
+          right: vw * 0.76,
+          bottom: vh * 0.49,
+          width: vw * 0.52,
+          height: vh * 0.3,
+          cx: vw * 0.5,
+          cy: vh * 0.34,
+        };
+
+    // Account for any CSS base transform on short phones (e.g., scale(0.9) translateY(-2%))
+    if (hasBaseAvatar && typeof DOMMatrix === 'function') {
+      const m = new DOMMatrix(baseAvatarTransform);
+      const mapPt = (x, y) => {
+        const p = m.transformPoint({ x: x - vw * 0.5, y: y - vh * 0.5 });
+        return { x: p.x + vw * 0.5, y: p.y + vh * 0.5 };
+      };
+      const tl = mapPt(bounds.left, bounds.top);
+      const br = mapPt(bounds.right, bounds.bottom);
+      bounds = {
+        left: tl.x,
+        top: tl.y,
+        right: br.x,
+        bottom: br.y,
+        width: Math.max(1, br.x - tl.x),
+        height: Math.max(1, br.y - tl.y),
+        cx: (tl.x + br.x) * 0.5,
+        cy: (tl.y + br.y) * 0.5,
+      };
+    }
+
+    portraitHeadSnapshot = {
+      bounds,
+      baseAvatarTransform: hasBaseAvatar ? baseAvatarTransform : '',
+      vw,
+      vh,
+    };
+    return portraitHeadSnapshot;
+  }
+
+  function clearPortraitHeadTransform() {
+    if (heroAvatar) {
+      heroAvatar.style.transition = 'none';
+      heroAvatar.style.transform = '';
+      void heroAvatar.offsetWidth;
+      heroAvatar.style.transition = '';
+    }
+    if (heroAura) {
+      heroAura.style.transition = 'none';
+      heroAura.style.transform = '';
+      void heroAura.offsetWidth;
+      heroAura.style.transition = '';
+    }
+  }
+
+  function applyPortraitHeroTransform(rect, opacity, chromeOpacity, radiusPx = 10) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const snap =
+      portraitHeadSnapshot && portraitHeadSnapshot.vw === vw && portraitHeadSnapshot.vh === vh
+        ? portraitHeadSnapshot
+        : capturePortraitHeadSnapshot();
+
+    // Keep the fluted glass at crisp 1:1 native scale and clip it directly to the iMac screen rect
+    const clipTop = Math.max(0, rect.y);
+    const clipRight = Math.max(0, vw - (rect.x + rect.width));
+    const clipBottom = Math.max(0, vh - (rect.y + rect.height));
+    const clipLeft = Math.max(0, rect.x);
+
+    heroVisual.style.transform = 'none';
+    heroVisual.style.clipPath = `inset(${clipTop.toFixed(2)}px ${clipRight.toFixed(2)}px ${clipBottom.toFixed(2)}px ${clipLeft.toFixed(2)}px round ${Math.max(0, radiusPx).toFixed(2)}px)`;
+    heroVisual.style.opacity = String(opacity.toFixed(3));
+
+    // Smoothly frame the entire 3D head inside the visible iMac display opening (never cropping crown/eyes)
+    if (snap && heroAvatar) {
+      const visTop = clipTop;
+      const visBottom = vh - clipBottom;
+      const visLeft = clipLeft;
+      const visRight = vw - clipRight;
+      const visH = Math.max(1, visBottom - visTop);
+      const visW = Math.max(1, visRight - visLeft);
+
+      const { cx: headCx, cy: headCy, width: headW, height: headH } = snap.bounds;
+      const padY = Math.max(8, visH * 0.08);
+      const padX = Math.max(8, visW * 0.06);
+      const availH = Math.max(1, visH - padY * 2);
+      const availW = Math.max(1, visW - padX * 2);
+
+      const s = Math.min(1, availH / Math.max(1, headH), availW / Math.max(1, headW));
+      const scaledH = headH * s;
+      const minCy = visTop + padY + scaledH * 0.5;
+      const maxCy = visBottom - padY - scaledH * 0.5;
+      const clampedCy =
+        minCy <= maxCy ? Math.max(minCy, Math.min(maxCy, headCy)) : (visTop + visBottom) * 0.5;
+      const dy = clampedCy - headCy;
+
+      const dx = (headCx - vw * 0.5) * (1 - s);
+      const ty = (headCy - vh * 0.5) * (1 - s) + dy;
+      const suffix = snap.baseAvatarTransform ? ` ${snap.baseAvatarTransform}` : '';
+      heroAvatar.style.transform = `translate3d(${dx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${s.toFixed(4)})${suffix}`;
+
+      if (heroAura) {
+        heroAura.style.transform = `translate3d(-50%, calc(-50% + ${dy.toFixed(2)}px), 0) scale(${s.toFixed(4)})`;
+      }
+    }
+
+    heroChrome.style.opacity = String(chromeOpacity.toFixed(3));
+    heroChrome.style.transform = `translate3d(0, ${((1 - chromeOpacity) * -14).toFixed(2)}px, 0)`;
+    heroChrome.style.pointerEvents = chromeOpacity > 0.5 ? 'auto' : 'none';
+  }
+
   function applyHeroRectTransform(rect, opacity, chromeOpacity, radiusPx = 10) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    if (isPortraitTransition(vw, vh)) {
+      applyPortraitHeroTransform(rect, opacity, chromeOpacity, radiusPx);
+      return;
+    }
+
     const rx = rect.x;
     const ry = rect.y;
     const rw = rect.width;
@@ -117,6 +257,8 @@ export function initStageDirector() {
 
   function resetHeroFullScreen() {
     setTransitionWillChange(false);
+    portraitHeadSnapshot = null;
+    clearPortraitHeadTransform();
     heroVisual.style.transform = '';
     heroVisual.style.clipPath = '';
     heroVisual.style.opacity = '1';
@@ -252,6 +394,8 @@ export function initStageDirector() {
 
     // Freeze Hero's last rendered frame crisp (no WebGL contention during pullback)
     hero.pause();
+    portraitHeadSnapshot = null;
+    capturePortraitHeadSnapshot();
     setTransitionWillChange(true);
     // Do NOT call workstation.resume() during flight: flightRaf drives renderOnce() once per frame
     workstation.preparePullback();
@@ -340,6 +484,8 @@ export function initStageDirector() {
     hero.returnHome();
     hero.pause();
     hero.restore();
+    portraitHeadSnapshot = null;
+    capturePortraitHeadSnapshot();
     setTransitionWillChange(true);
     // Keep workstation RAF paused during dive: flightRaf drives applyDiveProgress once per frame
     workstation.pause();
@@ -512,6 +658,9 @@ export function initStageDirector() {
         } else {
           hero.pause();
           hero.restore();
+          portraitHeadSnapshot = null;
+          capturePortraitHeadSnapshot();
+          setTransitionWillChange(true);
           workstation.preparePullback();
           workstation.pause();
           applyPullbackFrame(p);

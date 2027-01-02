@@ -2,6 +2,16 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/resume",
+      "destination": "/public/assets/resume/Sandhya-RJ-CV.pdf"
+    },
+    {
+      "source": "/resume/",
+      "destination": "/public/assets/resume/Sandhya-RJ-CV.pdf"
+    }
+  ],
   "headers": [
     {
       "source": "/public/assets/(.*)",
@@ -14,6 +24,40 @@
     },
     {
       "source": "/public/assets/resume/Sandhya-RJ-CV.pdf",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/pdf"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "inline; filename=\"Sandhya-RJ-CV.pdf\""
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/resume",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/pdf"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "inline; filename=\"Sandhya-RJ-CV.pdf\""
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/resume/",
       "headers": [
         {
           "key": "Content-Type",

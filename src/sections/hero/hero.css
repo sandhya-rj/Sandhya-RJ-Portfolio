@@ -867,6 +867,13 @@ html[data-theme="night"] .icon-sun { display: none; }
   }
 }
 
+@media (max-width: 768px), (orientation: portrait) {
+  .hero__visual.is-transitioning .hero__avatar,
+  .hero__visual.is-transitioning .hero__aura {
+    transition: none;
+  }
+}
+
 @media (max-width: 768px) {
   .hero {
     min-height: 100svh;

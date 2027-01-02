@@ -289,6 +289,9 @@ export function initHero(
     getExpressions() {
       return avatar.getLoadedExpressions();
     },
+    getHeadBounds() {
+      return avatar.getHeadBounds();
+    },
     dispose() {
       clearTimeout(thoughtTimer);
       clearTimeout(toastTimer);
@@ -305,6 +308,7 @@ export function initHero(
     clearAvatarState: () => api.clearAvatarState(),
     triggerHeadClick: () => api.triggerHeadClick(),
     getExpressions: () => api.getExpressions(),
+    getHeadBounds: () => api.getHeadBounds(),
     returnHome: () => api.returnHome(),
     getBubbles: () => bubbles.map((bubble) => bubble.getState()),
   };
