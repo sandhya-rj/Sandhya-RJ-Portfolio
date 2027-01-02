@@ -173,10 +173,16 @@
   background: rgba(47, 120, 222, 0.14);
 }
 
-.macos[data-wallpaper="2"] .macos__bar {
+.macos[data-wallpaper="2"] .macos__bar,
+.macos[data-wallpaper="3"] .macos__bar {
   background: rgba(12, 22, 38, 0.68);
   border-bottom-color: rgba(255, 255, 255, 0.12);
   color: #eef5ff;
+}
+
+.macos[data-wallpaper="2"] .macos__bar-btn:hover,
+.macos[data-wallpaper="3"] .macos__bar-btn:hover {
+  background: rgba(154, 208, 255, 0.16);
 }
 
 .macos__bar-left,
@@ -467,6 +473,7 @@
   background: rgba(226, 238, 252, 0.72);
   border-bottom: 1px solid rgba(15, 38, 72, 0.08);
   cursor: grab;
+  touch-action: none;
   font-size: 12.5px;
   font-weight: 600;
 }
@@ -1070,7 +1077,8 @@
   z-index: 55;
 }
 
-.macos[data-wallpaper="2"] .macos__dock {
+.macos[data-wallpaper="2"] .macos__dock,
+.macos[data-wallpaper="3"] .macos__dock {
   background: rgba(16, 26, 44, 0.62);
   border-color: rgba(255, 255, 255, 0.14);
 }

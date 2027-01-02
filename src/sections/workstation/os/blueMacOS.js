@@ -69,12 +69,21 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function isSafeHttpUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 function renderBanner(p, large = false) {
   const toneCls = p.bannerTone === 'dark' ? 'proj-banner--dark' : 'proj-banner--light';
   const sizeCls = large ? 'proj-banner--large' : '';
   return `
     <div class="proj-banner ${toneCls} ${sizeCls}">
-      <img src="${p.banner}" alt="${escapeHtml(p.title)} project banner" loading="eager" decoding="async" />
+      <img src="${p.banner}" alt="${escapeHtml(p.title)} project banner" loading="eager" decoding="async" draggable="false" />
     </div>
   `;
 }
@@ -96,7 +105,7 @@ function renderProjectCard(p) {
               .map(
                 (l) => `
                 <span class="proj-logo" title="${escapeHtml(l.name)}" aria-label="${escapeHtml(l.name)}">
-                  <img src="${l.file}" alt="${escapeHtml(l.name)}" width="22" height="22" />
+                  <img src="${l.file}" alt="${escapeHtml(l.name)}" width="22" height="22" decoding="async" draggable="false" />
                 </span>
               `
               )
@@ -181,7 +190,10 @@ function renderAboutMeHtml() {
                 class="about-me__photo"
                 src="/public/assets/about/portfolio-pic.jpeg"
                 alt="Sandhya RJ"
+                width="772"
+                height="1200"
                 decoding="async"
+                draggable="false"
               />
             </figure>
           </div>
@@ -400,7 +412,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
       <div class="macos__bar-right">
         <button type="button" class="macos__bar-btn" data-desk-return style="display:none;">Desk View</button>
         <span class="macos__bar-btn" aria-hidden="true">${ICONS.wifi}</span>
-        <button type="button" class="macos__bar-btn" data-toggle-cc aria-label="Control Center">${ICONS.sliders}</button>
+        <button type="button" class="macos__bar-btn" data-toggle-cc aria-label="Control Center" aria-expanded="false">${ICONS.sliders}</button>
         <span data-macos-clock>13:50</span>
       </div>
     </div>
@@ -718,10 +730,11 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
     try {
       const savedUrl = localStorage.getItem(STORAGE_URL);
       const savedDisplay = localStorage.getItem(STORAGE_DISPLAY);
-      if (savedUrl) {
+      if (savedUrl && isSafeHttpUrl(savedUrl)) {
+        const safeDisplay = savedDisplay && isSafeHttpUrl(savedDisplay) ? savedDisplay : savedUrl;
         initial = {
           url: savedUrl,
-          display: savedDisplay || savedUrl,
+          display: safeDisplay,
           title: savedUrl.includes("/webhp") ? "New Tab" : hostnameOf(savedUrl),
         };
       }
@@ -819,7 +832,10 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
 
     const renderView = () => {
       const tab = getActive();
-      const entry = tab.history[tab.histIdx] || { url: HOME_URL, display: HOME_DISPLAY, title: "New Tab" };
+      const rawEntry = tab.history[tab.histIdx] || { url: HOME_URL, display: HOME_DISPLAY, title: "New Tab" };
+      const entry = isSafeHttpUrl(rawEntry.url)
+        ? rawEntry
+        : { url: HOME_URL, display: HOME_DISPLAY, title: "New Tab" };
       backBtn.disabled = tab.histIdx <= 0;
       fwdBtn.disabled = tab.histIdx >= tab.history.length - 1;
       urlInput.value = entry.display;
@@ -932,7 +948,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
         <div class="term__out" data-out></div>
         <form class="term__form" data-tform>
           <span class="term__prompt">sandhya@ws01 ~ %</span>
-          <input class="term__input" type="text" autocomplete="off" spellcheck="false" data-tinput />
+          <input class="term__input" type="text" autocomplete="off" spellcheck="false" aria-label="Terminal command input" data-tinput />
         </form>
       </div>
     `;
@@ -990,6 +1006,9 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
           );
         } else if (key === 'stack' || key === 'stack.json') {
           println(STACK_JSON);
+        } else if (key === 'sandhya-rj-cv.pdf' || key === 'resume') {
+          openApp('resume');
+          println('Binary PDF — opening Preview — Sandhya RJ CV.pdf...');
         } else {
           println(`cat: ${lc.slice(4)}: No such file`);
         }
@@ -1026,6 +1045,9 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
     };
 
     println("Last login: today on ttys001 — type 'help', 'projects', or 'skills'.");
+    body.querySelector('.term')?.addEventListener('click', () => {
+      if (!window.getSelection()?.toString()) input.focus();
+    });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       runCmd(input.value);
@@ -1157,13 +1179,57 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
     `;
   }
 
+  const ccToggleBtn = root.querySelector('[data-toggle-cc]');
+
+  function setCcOpen(open) {
+    ccEl.classList.toggle('is-open', Boolean(open));
+    ccEl.setAttribute('aria-hidden', String(!open));
+    ccToggleBtn?.setAttribute('aria-expanded', String(Boolean(open)));
+  }
+
+  function closeOverlays() {
+    let closed = false;
+    if (lpEl.classList.contains('is-open')) {
+      lpEl.classList.remove('is-open');
+      closed = true;
+    }
+    if (ctxEl.classList.contains('is-open')) {
+      ctxEl.classList.remove('is-open');
+      closed = true;
+    }
+    if (ccEl.classList.contains('is-open')) {
+      setCcOpen(false);
+      closed = true;
+    }
+    return closed;
+  }
+
+  function clampWindowPosition(win, spec, left, top) {
+    const minVisibleX = Math.min(spec ? spec.w : 260, 220);
+    const maxL = Math.max(0, root.clientWidth - minVisibleX);
+    const maxT = Math.max(30, root.clientHeight - 96);
+    const nextL = Math.max(0, Math.min(maxL, left));
+    const nextT = Math.max(30, Math.min(maxT, top));
+    win.style.left = `${nextL}px`;
+    win.style.top = `${nextT}px`;
+  }
+
+  function clampAllWindows() {
+    if (root.classList.contains('is-mobile')) return;
+    windows.forEach((win, id) => {
+      if (win.classList.contains('is-max')) return;
+      const spec = WIN_SPECS[id];
+      const ol = parseFloat(win.style.left) || 0;
+      const ot = parseFloat(win.style.top) || 30;
+      clampWindowPosition(win, spec, ol, ot);
+    });
+  }
+
   /* ---------- Window Manager ---------- */
   function openApp(id) {
     const spec = WIN_SPECS[id];
     if (!spec) return null;
-    lpEl.classList.remove('is-open');
-    ctxEl.classList.remove('is-open');
-    ccEl.classList.remove('is-open');
+    closeOverlays();
 
     if (windows.has(id)) {
       const existing = windows.get(id);
@@ -1239,18 +1305,22 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
       const ol = parseFloat(win.style.left) || 0;
       const ot = parseFloat(win.style.top) || 0;
       const move = (ev) => {
-        const maxL = Math.max(0, root.clientWidth - Math.min(spec.w, 260));
-        const maxT = Math.max(30, root.clientHeight - 100);
-        win.style.left = `${Math.max(0, Math.min(maxL, ol + (ev.clientX - sx) / displayScale))}px`;
-        win.style.top = `${Math.max(30, Math.min(maxT, ot + (ev.clientY - sy) / displayScale))}px`;
+        clampWindowPosition(
+          win,
+          spec,
+          ol + (ev.clientX - sx) / displayScale,
+          ot + (ev.clientY - sy) / displayScale
+        );
       };
       const up = () => {
         root.classList.remove('is-dragging-win');
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     });
 
     win.classList.add('is-opening');
@@ -1268,10 +1338,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
       w.remove();
     });
     windows.clear();
-    ccEl.classList.remove('is-open');
-    ccEl.setAttribute('aria-hidden', 'true');
-    ctxEl.classList.remove('is-open');
-    lpEl.classList.remove('is-open');
+    closeOverlays();
     syncDockDots();
     syncActiveApp();
   }
@@ -1315,10 +1382,9 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
     if (e.target === lpEl) lpEl.classList.remove('is-open');
   });
 
-  root.querySelector('[data-toggle-cc]').addEventListener('click', (e) => {
+  ccToggleBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
-    const open = ccEl.classList.toggle('is-open');
-    ccEl.setAttribute('aria-hidden', String(!open));
+    setCcOpen(!ccEl.classList.contains('is-open'));
   });
 
   root.querySelector('[data-cc-copy]').addEventListener('click', async (e) => {
@@ -1368,13 +1434,16 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
 
   root.addEventListener('click', (e) => {
     if (!e.target.closest('[data-ctx]')) ctxEl.classList.remove('is-open');
-    if (!e.target.closest('[data-cc]') && !e.target.closest('[data-toggle-cc]')) ccEl.classList.remove('is-open');
+    if (!e.target.closest('[data-cc]') && !e.target.closest('[data-toggle-cc]')) setCcOpen(false);
   });
+
+  window.addEventListener('resize', clampAllWindows, { passive: true });
 
   return {
     element: root,
     openApp,
     closeAll,
+    closeOverlays,
     runTerminal(cmd) {
       const win = openApp('terminal');
       win?.__runCmd?.(cmd);
@@ -1402,6 +1471,7 @@ export function createBlueMacOS({ onSwitchToDesk, onScreenInteract, autoStart = 
     dispose() {
       clearInterval(clockId);
       window.removeEventListener('resize', updateClock);
+      window.removeEventListener('resize', clampAllWindows);
       floraWallpaper.dispose();
     },
   };

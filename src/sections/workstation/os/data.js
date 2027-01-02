@@ -1,6 +1,6 @@
 export const VSCODE_GITHUB_REPO = 'sandhya-rj/Sandhya-RJ-Portfolio';
 export const SPOTIFY_EMBED_URL = 'https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ?utm_source=generator&theme=0';
-export const RESUME_PDF_URL = '/public/assets/resume/Sandhya-RJ-CV.pdf';
+export const RESUME_PDF_URL = '/resume';
 
 export const LINKS = {
   github: 'https://github.com/sandhya-rj',
@@ -236,7 +236,7 @@ export const STACK_JSON = JSON.stringify(
       github: LINKS.github,
       linkedin: LINKS.linkedin,
       email: LINKS.email,
-      resume: LINKS.resume,
+      resume: `https://sandhyarj.cv${LINKS.resume}`,
       roblox: LINKS.roblox,
     },
   },

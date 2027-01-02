@@ -548,7 +548,10 @@ export function createWorkstation(stageEl, { onReturnToHero } = {}) {
       if (e.key === 'Escape') active?.blur?.();
       return;
     }
-    if (e.key === 'Escape' && state !== 'idle') transitionTo('idle');
+    if (e.key === 'Escape') {
+      if (macOS?.closeOverlays?.()) return;
+      if (state !== 'idle') transitionTo('idle');
+    }
   };
 
   function tick(now) {

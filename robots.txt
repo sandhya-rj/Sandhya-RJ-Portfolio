@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Allow: /resume
+Disallow: /api/
+
+Sitemap: https://sandhyarj.cv/sitemap.xml

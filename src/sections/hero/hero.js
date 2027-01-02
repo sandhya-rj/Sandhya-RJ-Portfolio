@@ -126,6 +126,9 @@ export function initHero(
   const applyTheme = (night, instant = false) => {
     isNight = Boolean(night);
     document.documentElement.setAttribute('data-theme', isNight ? 'night' : 'ice');
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', isNight ? '#030914' : '#c3e0fc');
+    });
     if (themeBtn) {
       themeBtn.setAttribute(
         'aria-label',

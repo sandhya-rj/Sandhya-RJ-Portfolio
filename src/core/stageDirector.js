@@ -523,6 +523,15 @@ export function initStageDirector() {
   hero.resume();
   resetHeroFullScreen();
 
+  // Global guard: prevent native browser dragging of images, SVGs, canvases, and marked chrome
+  document.addEventListener('dragstart', (e) => {
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+    if (target.closest('img, svg, canvas, [data-no-drag]')) {
+      e.preventDefault();
+    }
+  });
+
   // Safety fallback in case head texture takes unusually long on slow connections
   window.setTimeout(() => scheduleBackgroundWarmup(), 2500);
 

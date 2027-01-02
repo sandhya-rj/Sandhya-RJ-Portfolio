@@ -9,6 +9,15 @@ const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const RATE_LIMIT_MAX_SENDS = 2;
 const MIN_MESSAGE_LENGTH = 10;
 const MAX_MESSAGE_LENGTH = 2000;
+const MAX_BODY_BYTES = 64 * 1024;
+const MAX_RATE_LOG_ENTRIES = 1000;
+
+const ALLOWED_EXACT_ORIGINS = new Set([
+  'https://sandhyarj.cv',
+  'https://www.sandhyarj.cv',
+  'http://localhost:8000',
+  'http://127.0.0.1:8000',
+]);
 
 const EMAIL_REGEX =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
@@ -54,8 +63,49 @@ function pruneAndCountRateLimit(ip, now = Date.now()) {
   return timestamps.length;
 }
 
+function isAllowedOriginHeader(value) {
+  if (!value || typeof value !== 'string') return false;
+  try {
+    const parsed = new URL(value);
+    const origin = `${parsed.protocol}//${parsed.host}`.toLowerCase();
+    if (ALLOWED_EXACT_ORIGINS.has(origin)) return true;
+    if (
+      parsed.protocol === 'https:' &&
+      /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.vercel\.app$/i.test(parsed.hostname)
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function isRequestOriginAllowed(req) {
+  const origin = req.headers && req.headers.origin;
+  if (typeof origin === 'string' && origin.trim().length > 0) {
+    return isAllowedOriginHeader(origin.trim());
+  }
+  const referer = req.headers && req.headers.referer;
+  if (typeof referer === 'string' && referer.trim().length > 0) {
+    return isAllowedOriginHeader(referer.trim());
+  }
+  return true;
+}
+
+function sanitizeHeaderValue(str) {
+  return String(str || '').replace(/[\r\n\0-\x1f\x7f]+/g, '').trim();
+}
+
 function recordSend(ip, now = Date.now()) {
   const cutoff = now - RATE_LIMIT_WINDOW_MS;
+  if (ipSendLog.size >= MAX_RATE_LOG_ENTRIES) {
+    for (const [k, list] of ipSendLog) {
+      const kept = list.filter((ts) => ts > cutoff);
+      if (kept.length === 0) ipSendLog.delete(k);
+      else ipSendLog.set(k, kept);
+    }
+  }
   const timestamps = (ipSendLog.get(ip) || []).filter((ts) => ts > cutoff);
   timestamps.push(now);
   ipSendLog.set(ip, timestamps);
@@ -63,6 +113,7 @@ function recordSend(ip, now = Date.now()) {
 
 function isValidEmailSyntax(email) {
   if (typeof email !== 'string') return false;
+  if (/[\r\n\0-\x1f\x7f]/.test(email)) return false;
   const trimmed = email.trim();
   if (trimmed.length < 5 || trimmed.length > 254) return false;
   return EMAIL_REGEX.test(trimmed);
@@ -143,24 +194,48 @@ async function verifyTurnstileToken(token, remoteIp) {
 }
 
 async function readJsonBody(req) {
-  if (req.body && typeof req.body === 'object') {
-    return req.body;
-  }
-  if (typeof req.body === 'string') {
-    return JSON.parse(req.body);
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === 'object') {
+      if (Array.isArray(req.body)) throw new Error('INVALID_JSON');
+      return req.body;
+    }
+    if (typeof req.body === 'string') {
+      if (Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
+        throw new Error('BODY_TOO_LARGE');
+      }
+      const parsed = req.body ? JSON.parse(req.body) : {};
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('INVALID_JSON');
+      }
+      return parsed;
+    }
+    throw new Error('INVALID_JSON');
   }
   return new Promise((resolve, reject) => {
-    let raw = '';
+    const chunks = [];
+    let totalBytes = 0;
+    let tooLarge = false;
     req.on('data', (chunk) => {
-      raw += chunk;
-      if (raw.length > 64 * 1024) {
-        reject(new Error('BODY_TOO_LARGE'));
+      if (tooLarge) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > MAX_BODY_BYTES) {
+        tooLarge = true;
+        chunks.length = 0;
+        return;
       }
+      chunks.push(buf);
     });
     req.on('end', () => {
+      if (tooLarge) return reject(new Error('BODY_TOO_LARGE'));
+      const raw = Buffer.concat(chunks).toString('utf8');
       if (!raw) return resolve({});
       try {
-        resolve(JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return reject(new Error('INVALID_JSON'));
+        }
+        resolve(parsed);
       } catch (err) {
         reject(err);
       }
@@ -173,6 +248,7 @@ function sendJson(res, status, payload) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.end(JSON.stringify(payload));
 }
 
@@ -182,10 +258,17 @@ async function handler(req, res) {
     return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Method not allowed.' });
   }
 
+  if (!isRequestOriginAllowed(req)) {
+    return sendJson(res, 403, { ok: false, code: 'ORIGIN_NOT_ALLOWED', error: 'Origin not allowed.' });
+  }
+
   let body;
   try {
     body = await readJsonBody(req);
-  } catch {
+  } catch (err) {
+    if (err && err.message === 'BODY_TOO_LARGE') {
+      return sendJson(res, 413, { ok: false, code: 'BODY_TOO_LARGE', error: 'Payload too large.' });
+    }
     return sendJson(res, 400, { ok: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' });
   }
 
@@ -247,9 +330,12 @@ async function handler(req, res) {
       });
     }
 
-    const fromAddress = (process.env.RESEND_FROM_EMAIL && process.env.RESEND_FROM_EMAIL.trim()) || DEFAULT_FROM_EMAIL;
+    const fromAddress = sanitizeHeaderValue(
+      (process.env.RESEND_FROM_EMAIL && process.env.RESEND_FROM_EMAIL.trim()) || DEFAULT_FROM_EMAIL
+    );
+    const cleanReplyEmail = sanitizeHeaderValue(emailCheck.email);
     const sentAt = new Date().toISOString();
-    const safeEmail = escapeHtml(emailCheck.email);
+    const safeEmail = escapeHtml(cleanReplyEmail);
     const safeMessageHtml = escapeHtml(trimmedMessage).replace(/\r?\n/g, '<br />');
     const safeTimestamp = escapeHtml(sentAt);
 
@@ -258,9 +344,9 @@ async function handler(req, res) {
       const { data, error } = await resend.emails.send({
         from: fromAddress,
         to: [RECIPIENT_EMAIL],
-        replyTo: emailCheck.email,
-        subject: `Portfolio Message from ${emailCheck.email}`,
-        text: `From: ${emailCheck.email}\nSent at: ${sentAt}\n\n${trimmedMessage}`,
+        replyTo: cleanReplyEmail,
+        subject: `Portfolio Message from ${cleanReplyEmail}`,
+        text: `From: ${cleanReplyEmail}\nSent at: ${sentAt}\n\n${trimmedMessage}`,
         html: `
           <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; line-height: 1.55; max-width: 600px;">
             <h2 style="margin: 0 0 12px; font-size: 18px; color: #0b2447;">New Portfolio Message</h2>
@@ -299,6 +385,8 @@ module.exports = handler;
 module.exports._internal = {
   isValidEmailSyntax,
   isDisposableDomain,
+  isAllowedOriginHeader,
+  sanitizeHeaderValue,
   resolveMxWithTimeout,
   validateEmailFull,
   pruneAndCountRateLimit,

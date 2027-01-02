@@ -82,3 +82,31 @@ button {
   outline: 2px solid var(--accent-dot);
   outline-offset: 2px;
 }
+
+/* Global media drag prevention & UI chrome polish */
+img, svg, canvas, [data-no-drag] {
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button, a, [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hud-brand,
+.hud-nav,
+.hud-pill,
+.hud-bottombar,
+.hero__cta,
+.hero__head-hit,
+.hero__thought,
+.ws-hud,
+.macos__bar,
+.macos__dock,
+.macos__desktop-icons,
+.macos__win-titlebar {
+  -webkit-user-select: none;
+  user-select: none;
+}

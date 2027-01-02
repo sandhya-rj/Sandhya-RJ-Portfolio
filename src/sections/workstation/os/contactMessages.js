@@ -87,6 +87,7 @@ export function buildContactMessages(body) {
               width="48"
               height="48"
               decoding="async"
+              draggable="false"
             />
           </div>
           <div class="msg-card__recipient">
